@@ -1,9 +1,7 @@
-import * as path from "node:path";
 import * as cdk from "aws-cdk-lib";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as s3 from "aws-cdk-lib/aws-s3";
-import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 
 export class BroadcastCodeStack extends cdk.Stack {
@@ -19,7 +17,6 @@ export class BroadcastCodeStack extends cdk.Stack {
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
     });
 
     const distribution = new cloudfront.Distribution(this, "SiteDistribution", {
@@ -38,17 +35,14 @@ export class BroadcastCodeStack extends cdk.Stack {
       })),
     });
 
-    new s3deploy.BucketDeployment(this, "DeployWebsite", {
-      sources: [s3deploy.Source.asset(path.join(__dirname, "../frontend/dist"))],
-      destinationBucket: siteBucket,
-      distribution,
-      distributionPaths: ["/*"],
-    });
-
     new cdk.CfnOutput(this, "CloudFrontUrl", {
       value: `https://${distribution.distributionDomainName}`,
       description: "Public hackathon web application URL",
     });
+
+    new cdk.CfnOutput(this, "SiteBucketName", {
+      value: siteBucket.bucketName,
+      description: "Upload frontend/dist here after deployment",
+    });
   }
 }
-

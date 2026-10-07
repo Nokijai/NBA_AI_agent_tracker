@@ -37,7 +37,19 @@ npm run diff
 npm run deploy
 ```
 
-The deployment prints `CloudFrontUrl`. Do not submit that URL to the participant
+The deployment prints `SiteBucketName` and `CloudFrontUrl`. Upload the static
+files using the generated bucket name, then invalidate CloudFront:
+
+```bash
+aws s3 sync frontend/dist s3://YOUR_SITE_BUCKET --delete \
+  --profile nba --region us-east-1
+aws cloudfront create-invalidation --distribution-id YOUR_DISTRIBUTION_ID \
+  --paths "/*" --profile nba --region us-east-1
+```
+
+Content upload is separate from infrastructure because the event account does
+not allow CloudFormation to create the IAM roles required by CDK's
+`BucketDeployment` custom resource. Do not submit the URL to the participant
 portal until the end-to-end Agent workflow has been verified.
 
 ## Test the approved Claude model
@@ -50,4 +62,3 @@ source .venv/bin/activate
 pip install -r agent/requirements.txt
 AWS_PROFILE=nba python agent/bedrock_smoke_test.py
 ```
-
