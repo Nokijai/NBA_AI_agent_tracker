@@ -1,15 +1,16 @@
 """Invoke the Team36 AgentCore Harness with a small tactical-analysis prompt."""
 
 import json
+import os
 import uuid
 
 import boto3
 
 
 REGION = "us-east-1"
-HARNESS_ARN = (
+HARNESS_ARN = os.environ.get("AGENTCORE_HARNESS_ARN") or (
     "arn:aws:bedrock-agentcore:us-east-1:596097407252:"
-    "harness/team36_nba_tactical_agent-ragotg5a3a"
+    "harness/team36_nba_tactical_agent-Ez6GEagiuB"
 )
 
 
@@ -25,21 +26,41 @@ def main() -> None:
                 "content": [
                     {
                         "text": (
-                            "Analyze a hypothetical NBA possession with "
-                            "shot_quality=0.68, gravity=0.81, pressure=high. "
-                            "Return concise JSON with summary and commentary."
+                            "You are a strict data formatter, not an analyst. "
+                            "Do not interpret or contextualize any values. "
+                            "Return exactly one JSON object and no markdown. "
+                            "Use summary exactly `Structured input received; "
+                            "values are preserved as provided.` and commentary "
+                            "exactly `No tactical interpretation is available "
+                            "because metric definitions and video-frame alignment "
+                            "have not been configured.` Set overlays to []. "
+                            "Example data: shot_quality=0.68, gravity=0.81, "
+                            "pressure=high."
                         )
                     }
                 ],
             }
         ],
     )
-    body = response.get("response")
-    if hasattr(body, "read"):
-        body = body.read()
-    if isinstance(body, bytes):
-        body = body.decode("utf-8")
-    print(json.dumps({"harnessArn": HARNESS_ARN, "response": body}, ensure_ascii=False, indent=2))
+    text_parts = []
+    for event in response["stream"]:
+        delta = event.get("contentBlockDelta", {}).get("delta", {})
+        if delta.get("text"):
+            text_parts.append(delta["text"])
+        if event.get("internalServerException"):
+            raise RuntimeError(event["internalServerException"])
+        if event.get("validationException"):
+            raise RuntimeError(event["validationException"])
+        if event.get("runtimeClientError"):
+            raise RuntimeError(event["runtimeClientError"])
+
+    print(
+        json.dumps(
+            {"harnessArn": HARNESS_ARN, "response": "".join(text_parts)},
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -39,11 +39,13 @@ h2 { margin: 0; font-size: 2rem; }
 .upload-box span { display: block; margin-bottom: 28px; color: #7f8999; font-size: .72rem; letter-spacing: .12em; }
 .upload-box input { display: none; }
 button { width: 100%; padding: 15px; border: 0; border-radius: 12px; color: #6f7784; background: #242a34; font: inherit; font-weight: 800; }
+button:not(:disabled) { color: #15100c; background: #ff8b37; cursor: pointer; }
 .notice { margin-bottom: 0; color: #8992a1; font-size: .85rem; line-height: 1.5; }
+.result { margin-top: 24px; padding: 22px; border: 1px solid #ff7a1a55; border-radius: 16px; background: #ff7a1a0b; line-height: 1.6; }
+.result h3 { margin-top: 0; }
 @media (max-width: 800px) {
   .hero, .upload-grid { grid-template-columns: 1fr; }
   .hero { padding-top: 48px; }
   .team { display: none; }
   .workspace header { align-items: flex-start; flex-direction: column; }
 }
-

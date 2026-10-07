@@ -5,14 +5,20 @@ into an interactive tactical story.
 
 ## Current milestone
 
-- Private S3-hosted static web application
-- CloudFront distribution with Origin Access Control
-- Infrastructure defined with AWS CDK in TypeScript
+- Private S3-hosted static web application behind CloudFront Origin Access Control
+- CloudFront `/api/*` behavior to API Gateway and a Lambda handler
+- Private encrypted S3 upload bucket with short-lived presigned upload forms
 - Bedrock AgentCore Harness using the pre-provisioned workload role
-- Bedrock Claude smoke-test script using the approved model ID
+- AWS infrastructure defined with CDK in TypeScript; regional resources use `us-east-1`
 
-The upload and video-processing APIs are intentionally not connected yet. They
-are the next milestone after the delivery and AgentCore skeletons are verified.
+The web app can upload a selected MP4 and JSON/CSV file to the private Team36
+bucket, pass the data file to AgentCore for a constrained JSON acknowledgement,
+and save the result artifact in S3. Tactical interpretation is deliberately
+disabled until the official metric definitions are available. This milestone
+does **not** extract video
+frames, analyze video pixels, draw tactical overlays, or render a final video.
+Do not upload official training materials until the team is ready to process
+them.
 
 ## Prerequisites
 
@@ -29,7 +35,7 @@ npm run build
 npm run synth
 ```
 
-## Deploy the web skeleton
+## Deploy the application
 
 Review changes before deploying:
 
@@ -38,8 +44,9 @@ npm run diff
 npm run deploy
 ```
 
-The deployment prints `SiteBucketName` and `CloudFrontUrl`. Upload the static
-files using the generated bucket name, then invalidate CloudFront:
+The deployment prints `SiteBucketName`, `CloudFrontUrl`, and `UploadBucketName`.
+Upload the static files using the generated site bucket name, then invalidate
+CloudFront:
 
 ```bash
 aws s3 sync frontend/dist s3://YOUR_SITE_BUCKET --delete \
@@ -48,10 +55,23 @@ aws cloudfront create-invalidation --distribution-id YOUR_DISTRIBUTION_ID \
   --paths "/*" --profile nba --region us-east-1
 ```
 
-Content upload is separate from infrastructure because the event account does
-not allow CloudFormation to create the IAM roles required by CDK's
-`BucketDeployment` custom resource. Do not submit the URL to the participant
-portal until the end-to-end Agent workflow has been verified.
+Static-site upload is separate from infrastructure because the event account
+does not allow CloudFormation to create the IAM roles required by CDK's
+`BucketDeployment` custom resource. The application uses the existing
+`NBAHackathonWorkloadRole`; it does not create an API Gateway CloudWatch role.
+Do not submit the URL to the participant portal until the end-to-end Agent
+workflow and video-processing requirements have been verified.
+
+## Current request flow
+
+1. Browser requests short-lived upload forms through CloudFront `/api/upload-url`.
+2. Browser uploads only the files the user selected directly to private S3.
+3. Browser calls `/api/analyze`; Lambda reads a small JSON/CSV data file and
+   invokes the AgentCore Harness.
+4. Lambda stores the constrained JSON result under `output/<job-id>/`.
+
+The first implementation accepts MP4 up to 500 MiB and JSON/CSV up to 2 MiB.
+It does not download files from the event bucket automatically.
 
 ## Test the approved Claude model
 
