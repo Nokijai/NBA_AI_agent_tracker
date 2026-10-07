@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Team36 NBA tactical analysis agent" />
+    <title>CourtVision AI · Team36</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <span class="brand">COURTVISION <strong>AI</strong></span>
+        <span class="team">NBA × AWS · TEAM36</span>
+      </nav>
+
+      <section class="hero">
+        <div>
+          <p class="eyebrow">AI TACTICAL STORYTELLER</p>
+          <h1>Turn a possession into a story anyone can understand.</h1>
+          <p class="intro">
+            Upload NBA footage and deep-court data. The agent will explain the
+            spacing, pressure and decisions behind the play.
+          </p>
+        </div>
+
+        <aside class="court-card" aria-label="Court analysis preview">
+          <div class="court">
+            <span class="player player-a">7</span>
+            <span class="player player-b">11</span>
+            <span class="player player-c">23</span>
+            <span class="shot-line"></span>
+          </div>
+          <div class="metric-row">
+            <div><span>Shot quality</span><strong>68%</strong></div>
+            <div><span>Gravity</span><strong>0.81</strong></div>
+            <div><span>Pressure</span><strong>High</strong></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="workspace">
+        <header>
+          <div>
+            <p class="eyebrow">ANALYSIS WORKSPACE</p>
+            <h2>Start with one possession</h2>
+          </div>
+          <span class="status">Infrastructure skeleton</span>
+        </header>
+
+        <div class="upload-grid">
+          <label class="upload-box">
+            <span>01 · GAME VIDEO</span>
+            <strong id="video-label">Choose an MP4 file</strong>
+            <input id="video" type="file" accept="video/mp4" />
+          </label>
+          <label class="upload-box">
+            <span>02 · DEEP-COURT DATA</span>
+            <strong id="data-label">Choose a JSON or CSV file</strong>
+            <input id="data" type="file" accept=".json,.csv" />
+          </label>
+        </div>
+
+        <button id="analyse" disabled>Agent backend connects next</button>
+        <p class="notice" id="notice">
+          Frontend delivery is ready for CloudFront. Upload and AgentCore APIs
+          will be connected in the next milestone.
+        </p>
+      </section>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>
+
