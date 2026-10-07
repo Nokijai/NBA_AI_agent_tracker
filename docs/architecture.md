@@ -8,6 +8,7 @@ API layer (next milestone)
         |
         v
 Amazon Bedrock AgentCore
+  (Harness)
         |
         +--> Bedrock Claude/Qwen analysis
         +--> video worker tool
@@ -22,4 +23,3 @@ Hard constraints from the participant guide:
 - The interactive web application must be delivered through CloudFront.
 - Infrastructure must be defined using AWS CDK.
 - Regional services must run in `us-east-1`.
-

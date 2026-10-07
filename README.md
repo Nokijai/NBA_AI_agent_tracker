@@ -8,10 +8,11 @@ into an interactive tactical story.
 - Private S3-hosted static web application
 - CloudFront distribution with Origin Access Control
 - Infrastructure defined with AWS CDK in TypeScript
+- Bedrock AgentCore Harness using the pre-provisioned workload role
 - Bedrock Claude smoke-test script using the approved model ID
 
-The upload, AgentCore and video-processing APIs are intentionally not connected
-yet. They are the next milestone after the delivery skeleton is verified.
+The upload and video-processing APIs are intentionally not connected yet. They
+are the next milestone after the delivery and AgentCore skeletons are verified.
 
 ## Prerequisites
 
@@ -61,4 +62,10 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r agent/requirements.txt
 AWS_PROFILE=nba python agent/bedrock_smoke_test.py
+```
+
+Once the AgentCore Harness is deployed, invoke it with:
+
+```bash
+python agent/invoke_harness.py
 ```
