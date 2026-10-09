@@ -18,6 +18,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm ci && npm run build
+      - run: CDK_DEFAULT_ACCOUNT=111111111111 CDK_DEFAULT_REGION=us-east-1 npx cdk synth BroadcastCodeStack --no-lookups > /dev/null
       - run: bash -n scripts/*.sh
+      - run: bash tests/test_preflight.sh
       - run: python -m compileall -q agent tools services tests
       - run: python -m unittest discover -s tests -v
