@@ -115,6 +115,17 @@
             ],
             "minimum": 0,
             "maximum": 1
+          },
+          "bounding_box": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "description": "Normalized [x, y, width, height] relative to frame; omit if unknown."
           }
         }
       }
