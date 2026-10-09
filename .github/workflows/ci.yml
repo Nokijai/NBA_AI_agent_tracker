@@ -19,4 +19,5 @@ jobs:
           python-version: "3.12"
       - run: npm ci && npm run build
       - run: bash -n scripts/*.sh
-      - run: python -m compileall -q agent
+      - run: python -m compileall -q agent tools services tests
+      - run: python -m unittest discover -s tests -v

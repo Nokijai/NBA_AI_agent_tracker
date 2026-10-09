@@ -110,3 +110,13 @@ bash scripts/deploy.sh
 The script deploys CDK, syncs the static site to S3, invalidates CloudFront,
 and smoke-tests homepage plus `/api/health`. It does **not** yet implement
 real video frame analysis, annotations or rendered MP4 export.
+
+## Offline development and baseline video tracking
+
+```bash
+bash scripts/local-dev.sh   # frontend + clearly labeled mock backend; no AWS required
+```
+
+For actual local computer-vision frame tracking and annotated MP4 export,
+see [vision pipeline](docs/vision-pipeline.md). Requires local YOLO COCO
+weights, ffmpeg, and Python dependencies; it does not yet invoke AWS AgentCore.
