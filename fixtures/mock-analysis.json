@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "job_id": "local-demo",
+  "status": "completed",
+  "is_demo": true,
+  "events": [
+    {
+      "timestamp_seconds": 2.4,
+      "event_type": "demo_marker",
+      "source": "manual",
+      "confidence": null,
+      "player_id": null,
+      "description": "Illustrative timeline marker; not based on NBA footage."
+    }
+  ],
+  "overlays": [
+    {
+      "start_time": 2.4,
+      "end_time": 4,
+      "type": "demo_label",
+      "label": "DEMO ONLY: sample overlay",
+      "player_id": null,
+      "confidence": null
+    }
+  ],
+  "commentary": [
+    {
+      "timestamp_seconds": 2.4,
+      "text": "Placeholder commentary for UI development; not a factual basketball claim.",
+      "source": "manual"
+    }
+  ],
+  "output_video_url": null
+}

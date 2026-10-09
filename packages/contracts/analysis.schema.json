@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CourtVision possession analysis result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "job_id",
+    "status",
+    "events",
+    "overlays",
+    "commentary"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "job_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "processing",
+        "completed",
+        "failed"
+      ]
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "timestamp_seconds",
+          "event_type",
+          "source"
+        ],
+        "properties": {
+          "timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "official",
+              "estimated",
+              "inferred",
+              "manual"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "player_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overlays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start_time",
+          "end_time",
+          "type",
+          "label"
+        ],
+        "properties": {
+          "start_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "player_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "commentary": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "timestamp_seconds",
+          "text",
+          "source"
+        ],
+        "properties": {
+          "timestamp_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "text": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "official",
+              "estimated",
+              "inferred",
+              "manual"
+            ]
+          }
+        }
+      }
+    },
+    "output_video_url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

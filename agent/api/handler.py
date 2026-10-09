@@ -141,6 +141,8 @@ def main(event: dict, _context: object) -> dict:
     try:
         path = event.get("path", "").rstrip("/")
         payload = _body(event)
+        if path.endswith("/health"):
+            return _response(200, {"status": "ok", "service": "courtvision-api"})
         if path.endswith("/upload-url"):
             return _response(200, _upload_url(payload))
         if path.endswith("/analyze"):
