@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "jobId": "1f62f2fa-4cf6-427f-aadc-1e5a9cfcf2e5",
+  "status": "completed",
+  "video": {
+    "durationSeconds": 24,
+    "fps": 30,
+    "sourceFile": null
+  },
+  "events": [
+    {
+      "timeSeconds": 8.2,
+      "type": "DEMO_PLACEHOLDER",
+      "playerId": null,
+      "description": "MOCK ONLY — not an observed basketball event",
+      "evidence": [
+        {
+          "source": "agent_inference",
+          "detail": "Fabricated fixture for UI integration only; never label official.",
+          "confidence": null
+        }
+      ]
+    }
+  ],
+  "commentary": [
+    {
+      "startSeconds": 8.2,
+      "endSeconds": 10.5,
+      "text": "LOCAL MOCK ONLY: Real tactical output requires video evidence and official metric alignment.",
+      "source": "agent_inference"
+    }
+  ],
+  "assets": {
+    "inputVideo": null,
+    "renderedVideo": null,
+    "trackingJson": null
+  }
+}

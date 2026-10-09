@@ -120,3 +120,10 @@ bash scripts/local-dev.sh   # frontend + clearly labeled mock backend; no AWS re
 For actual local computer-vision frame tracking and annotated MP4 export,
 see [vision pipeline](docs/vision-pipeline.md). Requires local YOLO COCO
 weights, ffmpeg, and Python dependencies; it does not yet invoke AWS AgentCore.
+
+## System design and competition-day contracts
+
+- [Current vs target AWS architecture](docs/system-architecture.md)
+- [Proposed versioned analysis contract](packages/contracts/analysis.schema.json)
+- [Clearly labeled UI mock result](fixtures/mock-analysis.json)
+- [Competition-day checklist](docs/competition-day.md)
