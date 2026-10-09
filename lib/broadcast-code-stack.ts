@@ -110,6 +110,7 @@ export class BroadcastCodeStack extends cdk.Stack {
     const agentIntegration = new apigateway.LambdaIntegration(agentApiHandler);
     apiResource.addResource("upload-url").addMethod("POST", agentIntegration);
     apiResource.addResource("analyze").addMethod("POST", agentIntegration);
+    apiResource.addResource("health").addMethod("GET", agentIntegration);
 
     const apiOrigin = new origins.HttpOrigin(
       `${api.restApiId}.execute-api.${this.region}.amazonaws.com`,
@@ -147,6 +148,11 @@ export class BroadcastCodeStack extends cdk.Stack {
     new cdk.CfnOutput(this, "CloudFrontUrl", {
       value: `https://${distribution.distributionDomainName}`,
       description: "Public hackathon web application URL",
+    });
+
+    new cdk.CfnOutput(this, "CloudFrontDistributionId", {
+      value: distribution.distributionId,
+      description: "CloudFront distribution for cache invalidation",
     });
 
     new cdk.CfnOutput(this, "SiteBucketName", {

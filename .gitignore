@@ -5,3 +5,13 @@ cdk.out/
 __pycache__/
 *.pyc
 .env
+
+# Deployment outputs and local sessions
+.deploy/
+.env
+.env.*
+!.env.example
+!.env.*.example
+.venv/
+__pycache__/
+*.pyc

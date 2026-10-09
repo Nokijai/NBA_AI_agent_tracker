@@ -89,3 +89,24 @@ Once the AgentCore Harness is deployed, invoke it with:
 ```bash
 python agent/invoke_harness.py
 ```
+
+## Deployment automation (new)
+
+The current AWS account may be reset by organizers; do not rely on a prior
+CloudFront URL persisting. See [deploy/recovery guide](docs/deployment-playbook.md).
+
+```bash
+# Offline CDK synthesis; no AWS session needed
+bash scripts/deploy.sh --dry-run
+
+# With official Team Portal AWS CLI session:
+export AWS_PROFILE=nba
+export AWS_REGION=us-east-1
+export EXPECTED_AWS_ACCOUNT_ID=<official-12-digit-account>
+bash scripts/preflight.sh
+bash scripts/deploy.sh
+```
+
+The script deploys CDK, syncs the static site to S3, invalidates CloudFront,
+and smoke-tests homepage plus `/api/health`. It does **not** yet implement
+real video frame analysis, annotations or rendered MP4 export.
