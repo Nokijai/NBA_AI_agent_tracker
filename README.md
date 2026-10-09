@@ -1,91 +1,58 @@
 # CourtVision AI · Team36
 
-NBA × AWS Hackathon starter for turning deep-court data and possession video
-into an interactive tactical story.
+Hackathon project: NBA annotated video, tactical reasoning, and interactive CloudFront presentation.
 
-## Current milestone
+## Implementation status (read before deployment)
 
-- Private S3-hosted static web application behind CloudFront Origin Access Control
-- CloudFront `/api/*` behavior to API Gateway and a Lambda handler
-- Private encrypted S3 upload bucket with short-lived presigned upload forms
-- Bedrock AgentCore Harness using the pre-provisioned workload role
-- AWS infrastructure defined with CDK in TypeScript; regional resources use `us-east-1`
+- CDK resources defined: CloudFront + private S3, API Gateway + Lambda, private video/data uploads, Bedrock AgentCore Harness.
+- Browser currently uploads MP4 and JSON/CSV and receives a structured-data acknowledgement. The current AgentCore system prompt intentionally returns no tactical overlays.
+- Newly added: AWS account/region preflight, repeatable CDK/S3/CloudFront deploy, public website/API health checks, frame extraction, shared analysis JSON Schema, and CI.
+- NOT IMPLEMENTED YET: player/ball detection, tracking, frame-to-stats matching, tactical analysis, true video annotation, final MP4 rendering, and full interactive dashboard.
 
-The web app can upload a selected MP4 and JSON/CSV file to the private Team36
-bucket, pass the data file to AgentCore for a constrained JSON acknowledgement,
-and save the result artifact in S3. Tactical interpretation is deliberately
-disabled until the official metric definitions are available. This milestone
-does **not** extract video
-frames, analyze video pixels, draw tactical overlays, or render a final video.
-Do not upload official training materials until the team is ready to process
-them.
+The source code has NOT been deployed or tested against the current assigned AWS account in this branch. A previous deployment is not proof of current permissions or resources.
 
-## Prerequisites
+## Local code validation (AWS not needed)
 
-- Node.js 20+
-- AWS CLI v2
-- AWS profiles `nba-sso` and `nba`
-- All regional resources in `us-east-1`
+Requirements: Node.js 20+, Python 3.10+.
 
-## Verify locally
+    bash scripts/deploy.sh --synth-only
+    python3 -m unittest discover -s tests -v
 
-```bash
-npm install
-npm run build
-npm run synth
-```
+Optional offline frame extraction (needs ffmpeg and ffprobe):
 
-## Deploy the application
+    python3 services/video_pipeline/extract_frames.py --input ./authorized-test-video.mp4 --output-dir ./.local/video-test --fps 1
 
-Review changes before deploying:
+This writes actual frame JPEGs and a timestamp manifest. It is not yet a basketball tracker.
 
-```bash
-npm run diff
-npm run deploy
-```
+## AWS deployment / disaster recovery
 
-The deployment prints `SiteBucketName`, `CloudFrontUrl`, and `UploadBucketName`.
-Upload the static files using the generated site bucket name, then invalidate
-CloudFront:
+First obtain fresh temporary AWS CLI permissions via the official Team Portal. Confirm your assigned 12-digit AWS Account ID. Do not paste credentials into AI chats or commit them.
 
-```bash
-aws s3 sync frontend/dist s3://YOUR_SITE_BUCKET --delete \
-  --profile nba --region us-east-1
-aws cloudfront create-invalidation --distribution-id YOUR_DISTRIBUTION_ID \
-  --paths "/*" --profile nba --region us-east-1
-```
+    export AWS_PROFILE=nba
+    export AWS_REGION=us-east-1
+    export EXPECTED_AWS_ACCOUNT_ID=YOUR_ACTUAL_12_DIGIT_TEAM_ACCOUNT
+    bash scripts/preflight.sh
+    bash scripts/deploy.sh
 
-Static-site upload is separate from infrastructure because the event account
-does not allow CloudFormation to create the IAM roles required by CDK's
-`BucketDeployment` custom resource. The application uses the existing
-`NBAHackathonWorkloadRole`; it does not create an API Gateway CloudWatch role.
-Do not submit the URL to the participant portal until the end-to-end Agent
-workflow and video-processing requirements have been verified.
+This performs npm ci -> TS build -> STS account guard -> CDK deploy -> frontend/dist sync (site bucket only) -> CloudFront invalidation -> public website/API smoke test. The new CloudFront URL is printed and CDK outputs are stored under ignored .deploy/cdk-outputs.json.
 
-## Current request flow
+Region us-east-1, the existing NBAHackathonWorkloadRole, and Bedrock AgentCore Harness reflect this repo's configuration; check Portal if the actual event environment differs. Some IAM permissions are restricted. Do not try to bypass them.
 
-1. Browser requests short-lived upload forms through CloudFront `/api/upload-url`.
-2. Browser uploads only the files the user selected directly to private S3.
-3. Browser calls `/api/analyze`; Lambda reads a small JSON/CSV data file and
-   invokes the AgentCore Harness.
-4. Lambda stores the constrained JSON result under `output/<job-id>/`.
+For the existing AgentCore invocation, set AGENTCORE_HARNESS_ARN from the fresh AgentHarnessArn CDK output and run agent/invoke_harness.py with the official AWS CLI profile (after installing agent/requirements.txt). This invokes paid AWS services.
 
-The first implementation accepts MP4 up to 500 MiB and JSON/CSV up to 2 MiB.
-It does not download files from the event bucket automatically.
+## Documentation
 
-## Test the approved Claude model
+- docs/architecture-v2.md — known rules, proposed architecture, current gaps.
+- docs/deployment-runbook.md — exact deployment and troubleshooting steps.
+- packages/contracts/analysis.schema.json — shared event/overlay/commentary schema.
+- AGENTS.md / CLAUDE.md — Codex and Claude Code collaboration rules.
 
-This makes a real Bedrock request and may incur a small charge:
+## Team work
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r agent/requirements.txt
-AWS_PROFILE=nba python agent/bedrock_smoke_test.py
-```
+Codex: CDK, deployment, vision, video renderer.
+Claude Code: frontend, backend.
+Coordinate shared API schemas in PRs and always identify demo data as demos.
 
-Once the AgentCore Harness is deployed, invoke it with:
+## Deadline
 
-```bash
-python agent/invoke_harness.py
-```
+Provided training notes specify exam video at 18:00 and last GitHub commit + CloudFront URL submission by 20:00, October 10, 2026. Aim to verify and submit early.
