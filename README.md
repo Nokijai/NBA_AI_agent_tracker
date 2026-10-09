@@ -7,7 +7,7 @@ Hackathon project: NBA annotated video, tactical reasoning, and interactive Clou
 - CDK resources defined: CloudFront + private S3, API Gateway + Lambda, private video/data uploads, Bedrock AgentCore Harness.
 - Browser currently uploads MP4 and JSON/CSV and receives a structured-data acknowledgement. The current AgentCore system prompt intentionally returns no tactical overlays.
 - Newly added: AWS account/region preflight, repeatable CDK/S3/CloudFront deploy, public website/API health checks, frame extraction, shared analysis JSON Schema, and CI.
-- NOT IMPLEMENTED YET: player/ball detection, tracking, frame-to-stats matching, tactical analysis, true video annotation, final MP4 rendering, and full interactive dashboard.
+- NOT IMPLEMENTED YET: player/ball detection, tracking, frame-to-stats matching, tactical analysis, automatically generated evidence-based timeline, cloud video worker, and full interactive dashboard. An offline renderer CAN overlay supplied timeline events onto an MP4.
 
 The source code has NOT been deployed or tested against the current assigned AWS account in this branch. A previous deployment is not proof of current permissions or resources.
 
@@ -23,6 +23,13 @@ Optional offline frame extraction (needs ffmpeg and ffprobe):
     python3 services/video_pipeline/extract_frames.py --input ./authorized-test-video.mp4 --output-dir ./.local/video-test --fps 1
 
 This writes actual frame JPEGs and a timestamp manifest. It is not yet a basketball tracker.
+
+Offline MP4 overlay demo (uses synthetic fixture, requires OpenCV):
+
+    python3 -m pip install opencv-python-headless
+    python3 services/video_pipeline/render_video.py --input ./authorized-test-video.mp4 --analysis fixtures/mock-analysis.json --output .local/demo-overlay.mp4
+
+The sample is explicitly watermarked DEMO and is not genuine tactical analysis.
 
 ## AWS deployment / disaster recovery
 

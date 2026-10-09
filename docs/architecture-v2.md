@@ -40,7 +40,7 @@ Shared output schema: \`packages/contracts/analysis.schema.json\`. Events must i
 2. **Next:** light player/ball detection and tracking module; validate each output with video frames. Avoid treating camera motion/occlusion as player motion.
 3. **Next:** align provided official team metrics to timestamps, respecting their provenance and definitions.
 4. **Next:** invoke approved AgentCore agent with structured observations, request conservative tactical explanation.
-5. **Next:** render timeline overlays and MP4 using FFmpeg/OpenCV. Do not claim official expected shot percentages inferred solely from pixels.
+5. **Implemented offline building block:** render a supplied event/overlay/commentary timeline into an annotated MP4 using OpenCV (and FFmpeg for optional audio). The demo fixture is watermarked. Still **next:** generate this timeline automatically from real video evidence and official metrics.
 6. **Next:** async job status, retry/error handling, presigned result playback.
 
 Do not make AgentCore itself execute GPU-intensive vision; keep it as reasoning/tool orchestration and use a separately permission-checked worker service.
