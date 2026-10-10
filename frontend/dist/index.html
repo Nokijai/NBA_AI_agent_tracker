@@ -68,7 +68,70 @@
         </p>
         <section class="result" id="result" hidden aria-live="polite"></section>
       </section>
+
+      <section class="workspace pipeline" aria-labelledby="pipe-title">
+        <header>
+          <div>
+            <p class="eyebrow">VISION PIPELINE · STAGES 1–5</p>
+            <h2 id="pipe-title">Track players, map the court, identify jerseys</h2>
+          </div>
+          <span class="status">Video-derived estimates</span>
+        </header>
+
+        <div class="upload-grid">
+          <label class="upload-box">
+            <span>01 · POSSESSION VIDEO</span>
+            <strong id="pipe-video-label">Choose an MP4 file</strong>
+            <input id="pipe-video-input" type="file" accept="video/mp4" />
+          </label>
+          <fieldset class="roster">
+            <legend>02 · ON-COURT ROSTER (OPTIONAL, FROM OFFICIAL DATA)</legend>
+            <div class="team-row">
+              <input id="team0-abbr" placeholder="HOU" maxlength="4" aria-label="Team 1 abbreviation" />
+              <select id="team0-jersey" aria-label="Team 1 jersey"><option value="light">light jersey</option><option value="dark">dark jersey</option></select>
+              <input id="team0-numbers" placeholder="1, 7, 10, 17, 30" aria-label="Team 1 jersey numbers" />
+            </div>
+            <div class="team-row">
+              <input id="team1-abbr" placeholder="DAL" maxlength="4" aria-label="Team 2 abbreviation" />
+              <select id="team1-jersey" aria-label="Team 2 jersey"><option value="dark">dark jersey</option><option value="light">light jersey</option></select>
+              <input id="team1-numbers" placeholder="00, 3, 13, 32" aria-label="Team 2 jersey numbers" />
+            </div>
+          </fieldset>
+        </div>
+        <button id="pipe-run" disabled>Run vision pipeline</button>
+
+        <section id="pipe-status" class="result" hidden aria-live="polite">
+          <p class="notice">Job <code id="pipe-job"></code></p>
+          <ol id="pipe-stages" class="stages"></ol>
+          <p id="pipe-message"></p>
+
+          <div id="pipe-court" hidden>
+            <h3>Click court landmarks</h3>
+            <p class="notice">Pick a keyframe, choose a landmark, then click exactly where it is on the floor.
+              Use 4+ landmarks spread over the visible court (lane corners, baseline corner, 3-point corners).
+              A second keyframe later in the clip lets the pipeline measure its own drift.</p>
+            <div id="pipe-thumbs" class="pipe-thumbs"></div>
+            <label class="landmark">Landmark <select id="pipe-landmark"></select></label>
+            <div class="frame-wrap">
+              <img id="pipe-frame" alt="Keyframe for court landmark clicking" />
+              <canvas id="pipe-canvas"></canvas>
+            </div>
+            <ul id="pipe-points" class="points"></ul>
+            <button id="pipe-submit" disabled>Click at least 4 landmarks on one keyframe</button>
+          </div>
+
+          <div id="pipe-results" hidden>
+            <h3>Review video</h3>
+            <video id="pipe-video" controls playsinline></video>
+            <p id="pipe-court-quality" class="notice"></p>
+            <p class="notice">Boxes, teams and numbers are estimates from the video (YOLOv8 + Rekognition + Qwen3-VL),
+              not official tracking data. Unconfirmed numbers show as “?”.</p>
+            <table id="pipe-identities" class="identities"></table>
+          </div>
+        </section>
+      </section>
     </main>
     <script src="./app.js"></script>
+    <script src="./pipeline.js"></script>
   </body>
 </html>

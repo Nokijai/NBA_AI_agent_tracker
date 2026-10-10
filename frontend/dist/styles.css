@@ -43,7 +43,32 @@ button:not(:disabled) { color: #15100c; background: #ff8b37; cursor: pointer; }
 .notice { margin-bottom: 0; color: #8992a1; font-size: .85rem; line-height: 1.5; }
 .result { margin-top: 24px; padding: 22px; border: 1px solid #ff7a1a55; border-radius: 16px; background: #ff7a1a0b; line-height: 1.6; }
 .result h3 { margin-top: 0; }
+.pipeline { margin-top: 28px; }
+.roster { margin: 0; padding: 18px 22px; border: 1px dashed #ffffff33; border-radius: 16px; }
+.roster legend { padding: 0 6px; color: #7f8999; font-size: .72rem; letter-spacing: .12em; }
+.team-row { display: grid; grid-template-columns: 80px 130px 1fr; gap: 8px; margin-top: 10px; }
+.team-row input, .team-row select, .landmark select { min-width: 0; padding: 9px 10px; border: 1px solid #ffffff26; border-radius: 9px; color: #f4f6fb; background: #090b10; font: inherit; }
+.stages { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.stages li { padding: 6px 11px; border-radius: 999px; border: 1px solid #ffffff22; color: #7f8999; font-size: .78rem; }
+.stages li.done { border-color: #3ccf7a88; color: #7ee2a8; }
+.stages li.running, .stages li.queued { border-color: #ff7a1a; color: #ffb27a; }
+.stages li.waiting { border-color: #ffe85a; color: #ffe85a; }
+.stages li.failed { border-color: #ff5a5a; color: #ff8a8a; }
+.pipe-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pipe-thumbs .thumb { width: auto; padding: 8px 12px; color: #f4f6fb; background: #242a34; }
+.pipe-thumbs .thumb.on { color: #15100c; background: #ffe85a; }
+.landmark { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; color: #b6bdc9; }
+.frame-wrap { position: relative; }
+.frame-wrap img, .frame-wrap canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
+.frame-wrap canvas { position: absolute; inset: 0; cursor: crosshair; }
+.points { color: #b6bdc9; font-size: .82rem; }
+button.link { width: auto; padding: 0 4px; color: #ff9a52; background: none; }
+#pipe-video { width: 100%; border-radius: 12px; background: #000; }
+.identities { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.identities th, .identities td { padding: 6px 8px; border-bottom: 1px solid #ffffff14; text-align: left; }
 @media (max-width: 800px) {
+  .team-row { grid-template-columns: 1fr 1fr; }
+  .team-row input[id$="numbers"] { grid-column: 1 / -1; }
   .hero, .upload-grid { grid-template-columns: 1fr; }
   .hero { padding-top: 48px; }
   .team { display: none; }

@@ -4,6 +4,8 @@ import csv
 import io
 import json
 import os
+import re
+import time
 import uuid
 
 import boto3
@@ -12,6 +14,9 @@ import boto3
 REGION = "us-east-1"
 BUCKET = os.environ["UPLOAD_BUCKET"]
 HARNESS_ARN = os.environ["HARNESS_ARN"]
+STATE_MACHINE_ARN = os.environ.get("STATE_MACHINE_ARN", "")
+RERUN_STAGES = ("normalize", "court", "identify", "review_render")
+JOB_ROUTE = re.compile(r"/api/jobs(?:/([0-9a-fA-F-]{36})(?:/(court-points|rerun))?)?$")
 SAFE_ANALYSIS = {
     "summary": "Structured input received; values are preserved as provided.",
     "commentary": (
@@ -22,6 +27,7 @@ SAFE_ANALYSIS = {
 }
 s3 = boto3.client("s3", region_name=REGION)
 agentcore = boto3.client("bedrock-agentcore", region_name=REGION)
+sfn = boto3.client("stepfunctions", region_name=REGION)
 
 
 def _response(status_code: int, payload: dict) -> dict:
@@ -137,6 +143,140 @@ def _analyze(payload: dict) -> dict:
     }
 
 
+def _get_json(key: str, default=None):
+    try:
+        return json.loads(s3.get_object(Bucket=BUCKET, Key=key)["Body"].read())
+    except Exception:  # missing object -> default (NoSuchKey differs between real and fake clients)
+        return default
+
+
+def _put_json(key: str, doc: dict) -> None:
+    s3.put_object(Bucket=BUCKET, Key=key, Body=json.dumps(doc, ensure_ascii=False).encode("utf-8"),
+                  ContentType="application/json")
+
+
+def _roster(raw) -> dict:
+    """Validate the optional on-court roster: two teams, jersey shade/colour, jersey numbers."""
+    teams = raw.get("teams") if isinstance(raw, dict) else None
+    if not isinstance(teams, list) or len(teams) != 2:
+        raise ValueError("Roster needs exactly two teams.")
+    out = []
+    for team in teams:
+        abbr, jersey = str(team.get("abbr", "")), str(team.get("jersey", ""))
+        if not re.fullmatch(r"[A-Z]{2,4}", abbr) or not re.fullmatch(r"light|dark|#[0-9a-fA-F]{6}", jersey):
+            raise ValueError("Each team needs abbr (e.g. HOU) and jersey (light, dark or #rrggbb).")
+        players = team.get("players", [])
+        if not isinstance(players, list) or len(players) > 20:
+            raise ValueError("Players must be a list of at most 20.")
+        clean = []
+        for player in players:
+            number = str(player.get("number", ""))
+            if not re.fullmatch(r"\d{1,2}", number):
+                raise ValueError(f"Invalid jersey number: {number!r}")
+            clean.append({"number": number, "name": str(player.get("name") or "")[:60] or None,
+                          "player_id": str(player.get("player_id") or "")[:20] or None})
+        out.append({"abbr": abbr, "jersey": jersey, "players": clean})
+    return {"teams": out}
+
+
+def _start(job_id: str, start_at: str) -> str:
+    request = _get_json(f"runs/{job_id}/request.json")
+    if request is None:
+        raise ValueError("Unknown job.")
+    execution = sfn.start_execution(
+        stateMachineArn=STATE_MACHINE_ARN, name=f"{job_id[:8]}-{start_at}-{int(time.time())}",
+        input=json.dumps({"run_id": job_id, "video_key": request["videoKey"], "start_at": start_at}))
+    status = _get_json(f"runs/{job_id}/status.json", {"history": []})
+    status.update(execution_arn=execution["executionArn"], stage=start_at, state="queued", error=None)
+    _put_json(f"runs/{job_id}/status.json", status)
+    return execution["executionArn"]
+
+
+def _create_job(payload: dict) -> dict:
+    job_id = str(uuid.UUID(payload["jobId"]))
+    video_key = payload["videoKey"]
+    if not video_key.startswith(f"input/{job_id}/video/"):
+        raise ValueError("The video key does not belong to this job.")
+    s3.head_object(Bucket=BUCKET, Key=video_key)
+    _put_json(f"runs/{job_id}/request.json", {"videoKey": video_key, "created_at": int(time.time())})
+    if payload.get("roster"):
+        _put_json(f"runs/{job_id}/roster.json", _roster(payload["roster"]))
+    return {"jobId": job_id, "status": "queued", "executionArn": _start(job_id, "normalize")}
+
+
+def _get_job(job_id: str) -> dict:
+    prefix = f"runs/{job_id}/"
+    status = _get_json(prefix + "status.json")
+    if status is None:
+        raise ValueError("Unknown job.")
+    if status.get("execution_arn") and status.get("state") not in ("completed", "failed"):
+        execution = sfn.describe_execution(executionArn=status["execution_arn"])
+        if execution["status"] in ("FAILED", "TIMED_OUT", "ABORTED"):
+            status.update(state="failed", error=status.get("error") or f"Pipeline {execution['status'].lower()}")
+    frames = _get_json(prefix + "frames/index.json", {"frames": []})
+    return {
+        "jobId": job_id, "stage": status.get("stage"), "state": status.get("state"),
+        "message": status.get("message"), "error": status.get("error"), "updatedAt": status.get("updated_at"),
+        "keyframes": [{"f": f, "url": f"/{prefix}frames/f{f:04d}.jpg"} for f in frames["frames"]],
+        "frameSize": [frames.get("width"), frames.get("height")],
+        "reviewVideoUrl": f"/{prefix}debug.mp4" if status.get("state") == "completed" else None,
+        "identitiesUrl": f"/{prefix}identities.json", "homographyUrl": f"/{prefix}homography.json",
+    }
+
+
+def _court_points(job_id: str, payload: dict) -> dict:
+    anchors = payload.get("anchors")
+    if not isinstance(anchors, list) or not 1 <= len(anchors) <= 10:
+        raise ValueError("Send 1-10 anchors.")
+    clean = []
+    for anchor in anchors:
+        points = anchor.get("points")
+        if not isinstance(points, list) or not 4 <= len(points) <= 20:
+            raise ValueError("Each anchor needs 4-20 points.")
+        rows = []
+        for point in points:
+            name, px = str(point.get("name", "")), point.get("px")
+            if not re.fullmatch(r"[A-Za-z0-9_]{3,40}", name):
+                raise ValueError(f"Invalid landmark name: {name!r}")
+            if not (isinstance(px, list) and len(px) == 2 and all(isinstance(v, (int, float)) and 0 <= v <= 8000 for v in px)):
+                raise ValueError("px must be [x, y] in frame pixels.")
+            rows.append({"name": name, "px": [float(px[0]), float(px[1])]})
+        clean.append({"f": int(anchor["f"]), "points": rows})
+    prefix = f"runs/{job_id}/"
+    if _get_json(prefix + "request.json") is None:
+        raise ValueError("Unknown job.")
+    _put_json(prefix + "court_points.json", {"anchors": clean})
+    token = _get_json(prefix + "task_token.json")
+    if token:
+        s3.delete_object(Bucket=BUCKET, Key=prefix + "task_token.json")
+        try:
+            sfn.send_task_success(taskToken=token["token"], output="{}")
+            return {"jobId": job_id, "resumed": True}
+        except Exception as error:  # expired/used token: start a fresh run from the court stage
+            print(json.dumps({"warning": "task token rejected", "error": str(error)}))
+    return {"jobId": job_id, "resumed": False, "executionArn": _start(job_id, "court")}
+
+
+def _jobs(path: str, method: str, payload: dict) -> dict | None:
+    match = JOB_ROUTE.search(path)
+    if not match:
+        return None
+    job_id, action = match.group(1), match.group(2)
+    if job_id is None:
+        return _create_job(payload) if method == "POST" else None
+    job_id = str(uuid.UUID(job_id))
+    if action is None and method == "GET":
+        return _get_job(job_id)
+    if action == "court-points" and method in ("PUT", "POST"):
+        return _court_points(job_id, payload)
+    if action == "rerun" and method == "POST":
+        start_at = payload.get("from", "court")
+        if start_at not in RERUN_STAGES:
+            raise ValueError(f"from must be one of {', '.join(RERUN_STAGES)}")
+        return {"jobId": job_id, "executionArn": _start(job_id, start_at)}
+    return None
+
+
 def main(event: dict, _context: object) -> dict:
     try:
         path = event.get("path", "").rstrip("/")
@@ -147,6 +287,10 @@ def main(event: dict, _context: object) -> dict:
             return _response(200, _upload_url(payload))
         if path.endswith("/analyze"):
             return _response(200, _analyze(payload))
+        if "/api/jobs" in path:
+            result = _jobs(path, event.get("httpMethod", ""), payload)
+            if result is not None:
+                return _response(200, result)
         return _response(404, {"error": "Route not found."})
     except (KeyError, ValueError, json.JSONDecodeError) as error:
         return _response(400, {"error": str(error)})

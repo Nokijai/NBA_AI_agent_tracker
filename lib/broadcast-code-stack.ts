@@ -6,6 +6,9 @@ import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as sfn from "aws-cdk-lib/aws-stepfunctions";
+import * as tasks from "aws-cdk-lib/aws-stepfunctions-tasks";
+import { Platform } from "aws-cdk-lib/aws-ecr-assets";
 import { Construct } from "constructs";
 
 export class BroadcastCodeStack extends cdk.Stack {
@@ -39,6 +42,7 @@ export class BroadcastCodeStack extends cdk.Stack {
       lifecycleRules: [
         { expiration: cdk.Duration.days(7), prefix: "input/" },
         { expiration: cdk.Duration.days(30), prefix: "output/" },
+        { expiration: cdk.Duration.days(30), prefix: "runs/" },
       ],
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
@@ -84,6 +88,65 @@ export class BroadcastCodeStack extends cdk.Stack {
       timeoutSeconds: 120,
     });
 
+    // Vision worker: one container image, one stage per invocation (services/worker/handler.py).
+    // arm64 so the image builds natively on Apple-silicon laptops; 10 GB gives 6 vCPUs.
+    const workerFn = new lambda.DockerImageFunction(this, "VisionWorker", {
+      code: lambda.DockerImageCode.fromImageAsset("services/worker", { platform: Platform.LINUX_ARM64 }),
+      architecture: lambda.Architecture.ARM_64,
+      role: workloadRole,
+      memorySize: 10240,
+      ephemeralStorageSize: cdk.Size.gibibytes(10),
+      timeout: cdk.Duration.minutes(15),
+      environment: { ARTIFACT_BUCKET: uploadBucket.bucketName },
+    });
+
+    const stage = (name: string) =>
+      new tasks.LambdaInvoke(this, `Stage-${name}`, {
+        lambdaFunction: workerFn,
+        payload: sfn.TaskInput.fromObject({
+          stage: name,
+          run_id: sfn.JsonPath.stringAt("$.run_id"),
+          video_key: sfn.JsonPath.stringAt("$.video_key"),
+        }),
+        resultPath: sfn.JsonPath.DISCARD,
+        retryOnServiceExceptions: true,
+      });
+    const normalizeStage = stage("normalize");
+    const courtStage = stage("court");
+    const identifyStage = stage("identify");
+    const reviewStage = stage("review_render");
+    // Human-in-the-loop: wait until the court points are submitted via PUT /api/jobs/{id}/court-points.
+    const awaitCourtPoints = new tasks.LambdaInvoke(this, "AwaitCourtPoints", {
+      lambdaFunction: workerFn,
+      integrationPattern: sfn.IntegrationPattern.WAIT_FOR_TASK_TOKEN,
+      payload: sfn.TaskInput.fromObject({
+        stage: "await_court_points",
+        run_id: sfn.JsonPath.stringAt("$.run_id"),
+        task_token: sfn.JsonPath.taskToken,
+      }),
+      taskTimeout: sfn.Timeout.duration(cdk.Duration.hours(3)),
+      resultPath: sfn.JsonPath.DISCARD,
+    });
+    normalizeStage
+      .next(stage("segments"))
+      .next(stage("track"))
+      .next(awaitCourtPoints)
+      .next(courtStage)
+      .next(identifyStage)
+      .next(reviewStage)
+      .next(new sfn.Succeed(this, "PipelineDone"));
+    const startAt = new sfn.Choice(this, "StartAt")
+      .when(sfn.Condition.stringEquals("$.start_at", "court"), courtStage)
+      .when(sfn.Condition.stringEquals("$.start_at", "identify"), identifyStage)
+      .when(sfn.Condition.stringEquals("$.start_at", "review_render"), reviewStage)
+      .otherwise(normalizeStage);
+    const pipeline = new sfn.StateMachine(this, "VisionPipeline", {
+      stateMachineName: "team36-courtvision-pipeline",
+      definitionBody: sfn.DefinitionBody.fromChainable(startAt),
+      role: workloadRole,
+      timeout: cdk.Duration.hours(4),
+    });
+
     const agentApiHandler = new lambda.Function(this, "AgentApiHandler", {
       runtime: lambda.Runtime.PYTHON_3_12,
       handler: "handler.main",
@@ -94,6 +157,7 @@ export class BroadcastCodeStack extends cdk.Stack {
       environment: {
         HARNESS_ARN: harness.attrArn,
         UPLOAD_BUCKET: uploadBucket.bucketName,
+        STATE_MACHINE_ARN: pipeline.stateMachineArn,
       },
     });
 
@@ -111,6 +175,9 @@ export class BroadcastCodeStack extends cdk.Stack {
     apiResource.addResource("upload-url").addMethod("POST", agentIntegration);
     apiResource.addResource("analyze").addMethod("POST", agentIntegration);
     apiResource.addResource("health").addMethod("GET", agentIntegration);
+    const jobs = apiResource.addResource("jobs");
+    jobs.addMethod("POST", agentIntegration);
+    jobs.addResource("{proxy+}").addMethod("ANY", agentIntegration);
 
     const apiOrigin = new origins.HttpOrigin(
       `${api.restApiId}.execute-api.${this.region}.amazonaws.com`,
@@ -130,6 +197,13 @@ export class BroadcastCodeStack extends cdk.Stack {
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
       },
       additionalBehaviors: {
+        // Pipeline artifacts (review video, keyframes, JSON); not cached because re-runs overwrite them.
+        "runs/*": {
+          origin: origins.S3BucketOrigin.withOriginAccessControl(uploadBucket),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+        },
         "api/*": {
           origin: apiOrigin,
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
@@ -163,6 +237,11 @@ export class BroadcastCodeStack extends cdk.Stack {
     new cdk.CfnOutput(this, "AgentHarnessArn", {
       value: harness.attrArn,
       description: "Amazon Bedrock AgentCore Harness ARN",
+    });
+
+    new cdk.CfnOutput(this, "PipelineArn", {
+      value: pipeline.stateMachineArn,
+      description: "Step Functions vision pipeline",
     });
 
     new cdk.CfnOutput(this, "UploadBucketName", {

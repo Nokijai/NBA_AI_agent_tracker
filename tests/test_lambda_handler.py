@@ -36,6 +36,24 @@ class FakeS3:
     def put_object(self, **kwargs):
         self.objects[kwargs["Key"]] = kwargs["Body"]
 
+    def delete_object(self, **kwargs):
+        self.objects.pop(kwargs["Key"], None)
+
+
+class FakeSfn:
+    def __init__(self):
+        self.started, self.tokens = [], []
+
+    def start_execution(self, **kwargs):
+        self.started.append(kwargs)
+        return {"executionArn": f"arn:aws:states:us-east-1:111111111111:execution:p:{kwargs['name']}"}
+
+    def describe_execution(self, **kwargs):
+        return {"status": "RUNNING"}
+
+    def send_task_success(self, **kwargs):
+        self.tokens.append(kwargs["taskToken"])
+
 
 class FakeAgent:
     def __init__(self):
@@ -58,14 +76,16 @@ class LambdaHandlerTests(unittest.TestCase):
     def setUpClass(cls):
         cls.fake_s3 = FakeS3()
         cls.fake_agent = FakeAgent()
+        cls.fake_sfn = FakeSfn()
         fake_boto = types.SimpleNamespace(client=lambda service, **kw: (
-            cls.fake_s3 if service == "s3" else cls.fake_agent
+            {"s3": cls.fake_s3, "stepfunctions": cls.fake_sfn}.get(service, cls.fake_agent)
         ))
         spec = importlib.util.spec_from_file_location("team36_lambda_handler", HANDLER_FILE)
         module = importlib.util.module_from_spec(spec)
         with patch.dict(os.environ, {
             "UPLOAD_BUCKET": "mock-test-bucket",
             "HARNESS_ARN": "arn:aws:bedrock-agentcore:us-east-1:111111111111:harness/mock",
+            "STATE_MACHINE_ARN": "arn:aws:states:us-east-1:111111111111:stateMachine:p",
         }), patch.dict(sys.modules, {"boto3": fake_boto}):
             spec.loader.exec_module(module)
         cls.handler = module
@@ -112,6 +132,42 @@ class LambdaHandlerTests(unittest.TestCase):
             "jobId": JOB_ID, "videoKey": "input/other/video/clip.mp4",
             "dataKey": "input/other/data/official.json"
         })
+        self.assertEqual(status, 400)
+
+    def _new_job(self):
+        vkey = f"input/{JOB_ID}/video/clip.mp4"
+        self.fake_s3.objects[vkey] = b"simulated video"
+        roster = {"teams": [{"abbr": "HOU", "jersey": "light", "players": [{"number": "1"}]},
+                            {"abbr": "DAL", "jersey": "dark", "players": [{"number": "00"}]}]}
+        return self.call("/api/jobs", {"jobId": JOB_ID, "videoKey": vkey, "roster": roster})
+
+    def test_create_job_starts_pipeline_and_stores_roster(self):
+        status, payload = self._new_job()
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(json.loads(self.fake_sfn.started[-1]["input"])["start_at"], "normalize")
+        roster = json.loads(self.fake_s3.objects[f"runs/{JOB_ID}/roster.json"])
+        self.assertEqual(roster["teams"][1]["players"][0]["number"], "00")
+        status, job = self.call(f"/api/jobs/{JOB_ID}", method="GET")
+        self.assertEqual((status, job["state"]), (200, "queued"))
+
+    def test_court_points_resume_waiting_pipeline(self):
+        self._new_job()
+        self.fake_s3.objects[f"runs/{JOB_ID}/task_token.json"] = json.dumps({"token": "tok-1"}).encode()
+        points = [{"name": "lane_ft_R_far", "px": [657, 600]}] * 4
+        status, payload = self.call(f"/api/jobs/{JOB_ID}/court-points", {"anchors": [{"f": 180, "points": points}]}, "PUT")
+        self.assertEqual(status, 200, payload)
+        self.assertTrue(payload["resumed"])
+        self.assertEqual(self.fake_sfn.tokens[-1], "tok-1")
+        self.assertNotIn(f"runs/{JOB_ID}/task_token.json", self.fake_s3.objects)
+
+    def test_bad_inputs_are_rejected(self):
+        self._new_job()
+        status, _ = self.call(f"/api/jobs/{JOB_ID}/court-points", {"anchors": [{"f": 0, "points": []}]}, "PUT")
+        self.assertEqual(status, 400)
+        status, _ = self.call(f"/api/jobs/{JOB_ID}/rerun", {"from": "rm -rf"})
+        self.assertEqual(status, 400)
+        status, _ = self.call("/api/jobs", {"jobId": JOB_ID, "videoKey": f"input/{JOB_ID}/video/clip.mp4",
+                                            "roster": {"teams": [{"abbr": "hou<script>", "jersey": "light"}] * 2}})
         self.assertEqual(status, 400)
 
 
