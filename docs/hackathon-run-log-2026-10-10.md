@@ -77,10 +77,30 @@ This log records commands, observed results, blockers, and the next corrective a
 - **Analysis:** This is a source-backed, locally rendered vertical slice, not an automated tactical analysis or official xFG/gravity/leverage computation. Manual timing and observed-action labels need human review before any public presentation.
 - **Next action:** Agree with the web/API owner on exposing source URLs and review status in the analysis contract; then automate scorebug-to-PBP alignment and stage the event/story renderer after identity review.
 
-## Step 10 — Share changes and triage dependency advisory (about 13:25)
+## Step 10 — Integrate the unmerged stages 6–12 branch (about 13:45)
 
-- Committed and pushed the CDK, renderer, and log changes on `codex/official-event-render-and-artifact-access`; opened PR #3 at https://github.com/Nokijai/NBA_AI_agent_tracker/pull/3. GitHub's `Offline code checks` completed successfully.
-- Asked the web/API owner to review the optional provenance and human-review fields before any shared contract or API change. No shared contract was edited in this branch.
-- `npm audit --omit=dev` reports one high-severity advisory in `brace-expansion@5.0.9`, nested inside `aws-cdk-lib@2.272.0`. `npm audit fix --package-lock-only --dry-run` says it cannot fix this bundled dependency automatically. npm currently reports `aws-cdk-lib@2.273.0` as the newest version, but that update has not been applied or deployed; a separate CDK diff and review is needed first.
-- **Analysis:** PR #3 is a reviewable, CI-passing slice. The dependency finding concerns the local CDK package tree; its actual exposure in this repo has not been established. Avoid conflating an audit severity with a proven exploit in the deployed video service.
-- **Next action:** Obtain API/web contract feedback and inspect the newer CDK package before deciding whether to update it in a separate PR.
+- Compared all remote feature branches with `origin/main`. `feat/stages-6-12` is the only unmerged `feat/*` branch; its tip is `de24996` and it contains stages 6–12 plus roster-name filling. The deploy-foundation, hackathon-deployment-foundation, infra-pipeline, and worker-vision branches are ancestors of main.
+- Git auto-merged the source trees without textual conflict. Inspection found a semantic conflict: the feature branch reintroduced the broad `runs/*` CloudFront behavior, which would expose internal status/request/task-token objects again. The feature also needs public delivery for `final.mp4`, `captions.vtt`, `poster.jpg`, and `analysis.json`.
+- Integrated onto an isolated `codex/merge-stages-6-12` branch. Kept the four existing review patterns and added those four exact output patterns, all with the same read-only review behavior; no broad `runs/*` pattern remains in the synthesized distribution.
+- `npm run build`, `cdk synth BroadcastCodeStack --profile nba --quiet`, `git diff --check`, and Python bytecode compilation of the new stages passed. Targeted pytest could not run because this host's Python has no `pytest` module. The original shared `feat/stages-6-12` branch and live AWS stack have not been changed.
+- **Analysis:** The merge conflict is resolved in a review branch, with the artifact exposure guard preserved and final pipeline outputs reachable. This is not a production deployment; the new stages still need tests and an end-to-end run in the approved team account.
+- **Next action:** Open a PR from the integration branch, inspect CI and code review feedback, then ask before deploying these new stages to the live stack.
+
+## Step 11 — Diagnose GitHub connectivity and verify the integration PR (about 13:55)
+
+- `gh auth status` confirms the existing GitHub account is active with repo scope. Read-only requests to `github.com` and `api.github.com` returned HTTP 200; `gh api rate_limit` reported 4,999 of 5,000 core requests remaining, and `git ls-remote` succeeded.
+- One earlier `gh pr view` call returned a transient `error connecting to api.github.com`; repeating the API and Git checks succeeded. This indicates a temporary API/network failure rather than invalid credentials. The default local sandbox also blocks network calls unless the command is run with elevated network permission.
+- Opened PR #5 from `codex/merge-stages-6-12`. GitHub reports it mergeable and the `Offline code checks` workflow passed. The workflow installs worker requirements and runs Python `unittest`; the local pytest command had failed only because pytest is not installed here.
+- **Analysis:** GitHub access is currently healthy through the existing authenticated CLI. No credential reset or token change is warranted. The integration is ready for code review, but CI does not replace an AWS end-to-end run.
+- **Next action:** Review PR #5's new event, data, metrics, storyboard, voice, and publish stages; only then deploy and run an authorized sample through the full pipeline.
+
+## Step 12 — Deploy merged stages 6–12 to Team36 AWS (about 14:20–14:28)
+
+- Confirmed local `main` was clean at merge commit `1795642` (PR #5). Read-only preflight passed for account `342118740427`, `NBAHackathonParticipantRole`, and `us-east-1`; `CDKToolkit` was `CREATE_COMPLETE` and the application stack was `UPDATE_COMPLETE` before deployment.
+- `npm ci`, TypeScript build, and API handler bytecode compilation passed. npm reported one high-severity dependency advisory; it was not automatically changed during deployment.
+- CDK diff contained in-place updates to the vision worker Lambda image, API Lambda package, and CloudFront cache behaviors; it showed no resource additions or deletions. The worker image built successfully with the local ONNX model and was pushed to the Team36 ECR asset repository.
+- CloudFormation finished `UPDATE_COMPLETE` at `2026-10-10T06:22:32Z`. Site files (`index.html`, `pipeline.js`, `styles.css`) were synced to the dedicated site bucket. CloudFront invalidation `I7T6MGHG3QTTOMGFJ48MZGE1PN` reached `Completed`; distribution `E5FA8NF2H39IH` reports `Deployed`.
+- Public verification passed for the homepage and `/api/health` (`status: ok`). Synthesized CloudFront routes retain only the specific review/output artifact patterns; there is no broad `runs/*` route.
+- Found that `scripts/deploy.sh` uses `mapfile`, which is unavailable in the host's macOS Bash 3.2. To avoid a post-deploy script failure, performed the same bounded site-bucket sync, invalidation, and verification commands directly. The temporary script edit was reverted; no deploy-script edit was retained. The deployment script portability issue remains for a follow-up fix.
+- **Analysis:** The merged source and web/API health are deployed and verified. Health checks do not establish AgentCore storyboard invocation, Polly synthesis, a full Step Functions run, final MP4 generation, or player playback. No new video job was started, and no official footage was uploaded.
+- **Next action:** Fix the Bash 3.2 portability issue in a follow-up PR; then run one approved training clip with provenance-backed official data and inspect the complete output and artifact access rules end to end.

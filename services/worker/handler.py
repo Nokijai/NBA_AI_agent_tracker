@@ -14,7 +14,9 @@ from pathlib import Path
 import boto3
 
 BUCKET = os.environ.get("ARTIFACT_BUCKET", "")
-SKIP_DOWNLOAD = ("frames/", "debug.mp4")  # outputs the stages never read back
+SKIP_DOWNLOAD = ("frames/", "debug.mp4", "final.mp4", "poster.jpg")  # outputs no stage reads back
+STAGES = ("segments", "track", "court", "identify", "events", "data_join", "metrics", "storyboard", "voice", "render",
+          "publish")
 s3 = boto3.client("s3")
 
 
@@ -67,7 +69,7 @@ def _keyframes(run_dir: Path, every_s: float = 4.0) -> list[int]:
 
 
 def main(event: dict, _context=None) -> dict:
-    from services.worker import court, debug_render, identify, normalize, segments, track
+    import importlib
     run_id, stage = str(uuid.UUID(event["run_id"])), event["stage"]
     prefix = f"runs/{run_id}/"
     if stage == "await_court_points":  # Step Functions waits here until the API sends the token back
@@ -84,27 +86,25 @@ def main(event: dict, _context=None) -> dict:
     try:
         _sync_down(prefix, run_dir)
         if stage == "normalize":
+            from services.worker import normalize
             video = run_dir / "source.mp4"
             s3.download_file(BUCKET, event["video_key"], str(video))
-            normalize.run(video, run_dir, event.get("draw_team"))
+            request = json.loads((run_dir / "request.json").read_text()) if (run_dir / "request.json").exists() else {}
+            normalize.run(video, run_dir, request.get("drawTeam"))
             video.unlink()
-        elif stage == "segments":
-            segments.run(run_dir)
-        elif stage == "track":
-            track.run(run_dir)
-            _keyframes(run_dir)
-        elif stage == "court":
-            court.run(run_dir)
-        elif stage == "identify":
-            identify.run(run_dir)
         elif stage == "review_render":
+            from services.worker import debug_render
             debug_render.run(run_dir)
+        elif stage in STAGES:
+            importlib.import_module(f"services.worker.{stage}").run(run_dir)
+            if stage == "track":
+                _keyframes(run_dir)
         else:
             raise ValueError(f"Unknown stage {stage}")
         _sync_up(prefix, run_dir, began)
     except Exception as error:
         _status(prefix, stage=stage, state="failed", error=f"{type(error).__name__}: {error}"[:500])
         raise
-    done = "completed" if stage == "review_render" else "done"
+    done = "completed" if stage == "publish" else "done"
     _status(prefix, stage=stage, state=done, seconds=round(time.time() - began, 1))
     return {"run_id": run_id, "stage": stage, "seconds": round(time.time() - began, 1)}

@@ -142,6 +142,23 @@ def vlm_read(jpegs: list[bytes]) -> list[dict]:
         return [n for part in pool.map(strip, chunks) for n in part]
 
 
+def fill_names(roster: dict | None) -> None:
+    """Fill missing player name/id from the saved official NBA rosters (data/nba), by (team, jersey number)."""
+    files = sorted((Path(__file__).parent / "data" / "nba").glob("rosters_*.json"), reverse=True)
+    want = str((roster or {}).get("season") or "")[:4]  # optional roster.season e.g. "2025"; default newest file
+    path = next((f for f in files if want and f.stem.endswith(want)), files[0] if files else None)
+    if not path:
+        return
+    table = json.loads(path.read_text())["teams"]
+    norm = lambda n: str(n).lstrip("0") or "0"  # shortcut: "00" and "0" collapse, wrong only if one team has both
+    for team in (roster or {}).get("teams", []):
+        known = {norm(p["number"]): p for p in table.get(team["abbr"], [])}
+        for p in team.get("players", []):
+            hit = known.get(norm(p["number"]))
+            if hit and not p.get("name"):
+                p.update(name=hit["name"], player_id=hit["player_id"])
+
+
 def cached(run_dir: Path, name: str, fn, items: list[bytes]) -> list:
     """Memoise a per-crop AWS call by crop hash: re-runs after a human fix don't pay again."""
     path = run_dir / f"{name}_cache.json"
@@ -258,6 +275,7 @@ def run(run_dir: Path, ocr=rekognition_text, vlm=vlm_read) -> dict:
     flags = json.loads((run_dir / "court_positions.json").read_text())["tracks"]
     roster_path = run_dir / "roster.json"
     roster = json.loads(roster_path.read_text()) if roster_path.exists() else None
+    fill_names(roster)
     n_frames = json.loads((run_dir / "meta.json").read_text())["frames"]
     roster_by_team = {t["abbr"]: t.get("players", []) for t in (roster or {}).get("teams", [])}
     all_numbers = {p["number"] for ps in roster_by_team.values() for p in ps} or None
