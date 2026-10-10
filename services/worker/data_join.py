@@ -62,6 +62,13 @@ def run(run_dir: Path) -> dict:
             official = {"raw_text": raw_path.read_text()[:20000]}
     structured = isinstance(official, dict) and isinstance(official.get("players"), list)
     samples = [(s["t"], s["clock_s"]) for s in events.get("clock_samples", [])]
+    game = (official or {}).get("game") if structured else None
+    if isinstance(game, dict) and game.get("away") and game.get("home"):
+        # Logo scorebugs give no team text; NBA broadcast scorebugs list the away team first, home second.
+        for c in events.get("score_changes", []):
+            if not c.get("team") and c.get("slot") in (0, 1):
+                c["team"] = (game["away"], game["home"])[c["slot"]]
+        (run_dir / "events.json").write_text(json.dumps(events, indent=2))
 
     players = []
     if structured:

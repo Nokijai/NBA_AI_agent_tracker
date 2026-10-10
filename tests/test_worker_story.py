@@ -123,6 +123,18 @@ class StoryStagesTests(unittest.TestCase):
         self.assertEqual(doc["actions_in_clip"][0]["video_t"], 7.0)
         self.assertEqual(doc["players_on_video"][0]["stats"]["gravity"], 61.2)
 
+    def test_logo_scorebug_change_gets_team_from_home_away(self):
+        from services.worker import data_join
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "official_data.json").write_text(json.dumps({"players": [], "game": {"home": "DAL", "away": "HOU"}}))
+            (run / "events.json").write_text(json.dumps({"events": [], "clock_samples": [], "score_changes": [
+                {"t": 20.0, "points": 3, "team": None, "slot": 1}]}))
+            (run / "identities.json").write_text(json.dumps({"tracks": {}}))
+            data_join.run(run)
+            change = json.loads((run / "events.json").read_text())["score_changes"][0]
+        self.assertEqual(change["team"], "DAL")
+
     def test_publish_matches_contract(self):
         from services.worker import publish
         schema = json.loads((ROOT / "packages/contracts/analysis.schema.json").read_text())
