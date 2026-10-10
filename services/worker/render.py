@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from services.worker.court import court_lines
 from services.worker.segments import iter_frames
+from services.worker.voice import cues
 
 END_CARD_S = 3.0
 TEAM_COLORS = {"HOU": (206, 17, 65), "DAL": (0, 100, 177)}  # RGB primaries; others fall back below
@@ -29,8 +30,9 @@ def has_audio(path: Path) -> bool:
 
 
 def mux_result(raw: Path, normalized: Path, voice: Path, final: Path, duration: float) -> None:
-    """Keep broadcast sound below generated commentary when source audio exists."""
-    source_audio, narration = has_audio(normalized), voice.exists()
+    """Generated commentary replaces the broadcast audio; the source sound is kept only when there is no narration."""
+    narration = voice.exists()
+    source_audio = not narration and has_audio(normalized)  # muted: the TV announcers would talk over our commentary
     cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(raw)]
     if source_audio:
         cmd += ["-i", str(normalized)]
@@ -91,6 +93,8 @@ class Scene:
         load = lambda name: json.loads((run_dir / name).read_text())
         self.meta = load("meta.json")
         self.board = load("storyboard.json")
+        spoken = load("speechmarks.json")["beats"] if (run_dir / "speechmarks.json").exists() else []
+        self.cues = cues(self.board["beats"], spoken or [{} for _ in self.board["beats"]])
         self.ident = load("identities.json")["tracks"]
         self.homs = {int(k): np.array(v) for k, v in load("homography.json")["frames"].items()}
         self.metrics = load("metrics.json")
@@ -112,6 +116,10 @@ class Scene:
 
     def beat(self, t: float) -> dict | None:
         return next((b for b in self.board["beats"] if b["start"] <= t < b["end"]), None)
+
+    def caption(self, t: float) -> str:
+        """Subtitle follows the voice (which can run late past its beat), not the beat window."""
+        return next((text for start, end, text in reversed(self.cues) if start <= t < end), "")
 
     def sample(self, f: int) -> dict:
         return self.series.get(f - f % 3, {})
@@ -198,30 +206,31 @@ def draw_ui(frame: np.ndarray, scene: Scene, f: int, t: float) -> np.ndarray:
     d.rounded_rectangle([24, 22, 40 + d.textlength(badge, font=font(20)), 56], radius=8, fill=(10, 12, 18, 200))
     d.text((32, 28), badge, font=font(20), fill=(255, 200, 120))
     ui.alpha_composite(minimap(scene, f, focus), (W - 94 * 4 - 40, 22))
+    # subtitles above the broadcast scorebug, in sync with the voice-over
+    f28 = font(30)
+    lines = wrap(d, scene.caption(t), f28, int(W * 0.62))
+    cy = int(Hh * 0.80) - 40 * len(lines)
+    for line in lines:
+        lw = d.textlength(line, font=f28)
+        d.rounded_rectangle([W / 2 - lw / 2 - 14, cy - 4, W / 2 + lw / 2 + 14, cy + 38], radius=8, fill=(0, 0, 0, 170))
+        d.text((W / 2 - lw / 2, cy), line, font=f28, fill=(255, 255, 255))
+        cy += 44
     if beat:
-        # beat card: headline + one stat
+        # beat card: tactical headline (+ legacy stat); skipped when the beat has neither
         x, y = 24, 70
         head = beat.get("headline", "")
         card_w = 560
         stat = beat.get("stat")
         card_h = 64 + (58 if stat else 0)
-        d.rounded_rectangle([x, y, x + card_w, y + card_h], radius=14, fill=(10, 12, 18, 215))
-        d.rectangle([x, y, x + 8, y + card_h], fill=(255, 122, 26, 255))
-        d.text((x + 22, y + 16), head.upper(), font=font(30), fill=(255, 255, 255))
+        if head or stat:
+            d.rounded_rectangle([x, y, x + card_w, y + card_h], radius=14, fill=(10, 12, 18, 215))
+            d.rectangle([x, y, x + 8, y + card_h], fill=(255, 122, 26, 255))
+            d.text((x + 22, y + 16), head.upper(), font=font(30), fill=(255, 255, 255))
         if stat:
             label = stat.get("label", "") + ("" if stat.get("source") == "official" else "")
             d.text((x + 22, y + 66), f"{stat.get('value', '')}", font=font(30), fill=(255, 210, 90))
             d.text((x + 30 + d.textlength(str(stat.get("value", "")), font=font(30)), y + 74), label[:48],
                    font=font(18), fill=(190, 196, 210))
-        # captions above the broadcast scorebug
-        f28 = font(30)
-        lines = wrap(d, beat.get("commentary", ""), f28, int(W * 0.62))
-        cy = int(Hh * 0.80) - 40 * len(lines)
-        for line in lines:
-            lw = d.textlength(line, font=f28)
-            d.rounded_rectangle([W / 2 - lw / 2 - 14, cy - 4, W / 2 + lw / 2 + 14, cy + 38], radius=8, fill=(0, 0, 0, 170))
-            d.text((W / 2 - lw / 2, cy), line, font=f28, fill=(255, 255, 255))
-            cy += 44
         if "shot_card" in overlays and scene.shot and abs(t - scene.shot["t"]) < 2.5:
             s = scene.shot
             rows = [("RESULT", "MADE" if s.get("made") else "SHOT")]

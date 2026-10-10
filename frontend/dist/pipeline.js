@@ -178,7 +178,7 @@
     const video = $("story-video");
     video.poster = job.posterUrl;
     video.src = `${job.finalVideoUrl}?t=${encodeURIComponent(job.updatedAt || "")}`;
-    video.replaceChildren(el("track", { kind: "captions", srclang: "en", label: "AI commentary", src: job.captionsUrl, default: true }));
+    video.replaceChildren(el("track", { kind: "captions", srclang: "en", label: "AI commentary", src: job.captionsUrl }));  // subtitles are burned into final.mp4; this track is opt-in via CC
     $("story-download").href = job.finalVideoUrl;
     $("story-title").textContent = analysis.title || "Story";
     const list = $("story-beats");

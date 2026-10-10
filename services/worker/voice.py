@@ -13,13 +13,20 @@ def vtt_time(t: float) -> str:
     return f"{int(t // 3600):02d}:{int(t % 3600 // 60):02d}:{t % 60:06.3f}"
 
 
-def captions(beats: list[dict], spoken: list[dict]) -> str:
-    lines = ["WEBVTT", "", "NOTE AI-generated commentary", ""]
-    for i, (b, s) in enumerate(zip(beats, spoken), 1):
+def cues(beats: list[dict], spoken: list[dict]) -> list[tuple[float, float, str]]:
+    """(start, end, text) per spoken line, timed to when the voice actually says it."""
+    out = []
+    for b, s in zip(beats, spoken):
         if b.get("commentary"):
             start = s.get("start", b["start"])
-            end = max(b["end"], start + s.get("duration", 0))
-            lines += [str(i), f"{vtt_time(start)} --> {vtt_time(end)}", b["commentary"], ""]
+            out.append((start, max(b["end"], start + s.get("duration", 0)), b["commentary"]))
+    return out
+
+
+def captions(beats: list[dict], spoken: list[dict]) -> str:
+    lines = ["WEBVTT", "", "NOTE AI-generated commentary", ""]
+    for i, (start, end, text) in enumerate(cues(beats, spoken), 1):
+        lines += [str(i), f"{vtt_time(start)} --> {vtt_time(end)}", text, ""]
     return "\n".join(lines)
 
 

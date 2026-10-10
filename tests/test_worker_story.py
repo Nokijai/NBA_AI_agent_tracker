@@ -74,6 +74,28 @@ class StoryStagesTests(unittest.TestCase):
         self.assertIn("00:00:01.200 --> 00:00:04.700", vtt)
         self.assertTrue(vtt.startswith("WEBVTT"))
 
+    def test_continuous_beats_and_voice_synced_cues(self):
+        from services.worker.storyboard import validate
+        from services.worker.voice import cues
+        fact = {"clip": {"duration_s": 24.0}, "players": []}
+        board = {"beats": [{"start": 3 * i, "end": 3 * i + 3, "commentary": "Ball swings."} for i in range(8)], "summary": []}
+        self.assertEqual(validate(board, fact), [])  # 8 beats is fine for a 24 s clip, not just 3-6
+        spoken = [{"start": 0.0, "duration": 3.9}, {"beat": 1, "duration": 0}]
+        lines = cues([{"start": 0, "end": 3, "commentary": "A"}, {"start": 3, "end": 6, "commentary": ""}], spoken)
+        self.assertEqual(lines, [(0.0, 3.9, "A")])  # runs past its beat while the voice is still talking
+
+    def test_narration_mutes_broadcast_audio(self):
+        from unittest import mock
+        from services.worker import render
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(render.subprocess, "run") as run, \
+                mock.patch.object(render, "has_audio", return_value=True):
+            voice = Path(tmp) / "voice.mp3"
+            voice.write_bytes(b"")
+            render.mux_result(Path("raw.mp4"), Path("src.mp4"), voice, Path("out.mp4"), 10)
+            cmd = run.call_args[0][0]
+        self.assertNotIn("src.mp4", cmd)
+        self.assertIn("[voice]", cmd)
+
     def test_extractor_output_joins_names_and_aligns_actions(self):
         import importlib.util
         from services.worker import data_join
