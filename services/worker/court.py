@@ -15,6 +15,7 @@ HALF_L, HALF_W, MARGIN = 47.0, 25.0, 1.0  # seated front row sits ~2 ft past the
 ON_COURT_RATIO = 0.6
 PERSON_FT = 6.5               # typical standing height; box height is compared with it
 MIN_HEIGHT_RATIO = 0.55       # below this the box is not a standing person (seated fan, head only)
+MAX_HEIGHT_RATIO = 1.6        # above this the box covers two stacked players: its bottom is not one player's feet
 
 
 def _landmarks() -> dict:
@@ -135,7 +136,7 @@ def run(run_dir: Path) -> dict:
             # Pixels per foot at that floor point (lateral) -> how tall a standing person would be.
             side = cv2.perspectiveTransform(np.float32([[[cx - 0.5, cy], [cx + 0.5, cy]]]), np.linalg.inv(H))[0]
             height_ratio = (fr["bbox"][3] - fr["bbox"][1]) / max(1e-3, PERSON_FT * np.linalg.norm(side[1] - side[0]))
-            ok = abs(cx) <= HALF_L + MARGIN and abs(cy) <= HALF_W + MARGIN and height_ratio >= MIN_HEIGHT_RATIO
+            ok = abs(cx) <= HALF_L + MARGIN and abs(cy) <= HALF_W + MARGIN and MIN_HEIGHT_RATIO <= height_ratio <= MAX_HEIGHT_RATIO
             inside, total = inside + ok, total + 1
             positions.setdefault(fr["f"], []).append(
                 {"track_id": tr["track_id"], "x": round(float(cx), 2), "y": round(float(cy), 2), "in_bounds": bool(ok),

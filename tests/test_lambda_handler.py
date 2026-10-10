@@ -39,6 +39,9 @@ class FakeS3:
     def delete_object(self, **kwargs):
         self.objects.pop(kwargs["Key"], None)
 
+    def copy_object(self, **kwargs):
+        self.objects[kwargs["Key"]] = self.objects[kwargs["CopySource"]["Key"]]
+
 
 class FakeSfn:
     def __init__(self):
@@ -159,6 +162,17 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertTrue(payload["resumed"])
         self.assertEqual(self.fake_sfn.tokens[-1], "tok-1")
         self.assertNotIn(f"runs/{JOB_ID}/task_token.json", self.fake_s3.objects)
+
+    def test_official_data_and_draw_team_are_attached(self):
+        vkey, dkey = f"input/{JOB_ID}/video/clip.mp4", f"input/{JOB_ID}/data/possession.json"
+        self.fake_s3.objects[vkey] = b"video"
+        self.fake_s3.objects[dkey] = b'{"players": []}'
+        status, _ = self.call("/api/jobs", {"jobId": JOB_ID, "videoKey": vkey, "dataKey": dkey, "drawTeam": "Rockets"})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.fake_s3.objects[f"runs/{JOB_ID}/official_data.json"], b'{"players": []}')
+        self.assertEqual(json.loads(self.fake_s3.objects[f"runs/{JOB_ID}/request.json"])["drawTeam"], "Rockets")
+        status, _ = self.call("/api/jobs", {"jobId": JOB_ID, "videoKey": vkey, "drawTeam": "Lakers"})
+        self.assertEqual(status, 400)
 
     def test_bad_inputs_are_rejected(self):
         self._new_job()

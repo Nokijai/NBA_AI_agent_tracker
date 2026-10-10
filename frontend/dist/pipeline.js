@@ -2,10 +2,12 @@
 // Reuses postJson/uploadFile from app.js. Everything shown here is a video-derived estimate.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const STAGES = ["normalize", "segments", "track", "await_court_points", "court", "identify", "review_render"];
+  const STAGES = ["normalize", "segments", "track", "await_court_points", "court", "identify", "review_render",
+    "events", "data_join", "metrics", "storyboard", "voice", "render", "publish"];
   const STAGE_LABEL = {
     normalize: "Normalize", segments: "Camera cuts", track: "Detect + track", await_court_points: "Court points (you)",
-    court: "Court mapping", identify: "Identity", review_render: "Review video",
+    court: "Court mapping", identify: "Identity", review_render: "Review video", events: "Events", data_join: "Data join",
+    metrics: "Metrics", storyboard: "Storyboard agent", voice: "Voice", render: "Render", publish: "Publish",
   };
 
   // Court landmarks in feet, same names as services/worker/court.py.
@@ -168,6 +170,38 @@
     }
   };
 
+  const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  const showStory = async (job) => {
+    if (!$("pipe-story").hidden) return;
+    const analysis = await getJson(job.analysisUrl);
+    $("pipe-story").hidden = false;
+    const video = $("story-video");
+    video.poster = job.posterUrl;
+    video.src = `${job.finalVideoUrl}?t=${encodeURIComponent(job.updatedAt || "")}`;
+    video.replaceChildren(el("track", { kind: "captions", srclang: "en", label: "AI commentary", src: job.captionsUrl, default: true }));
+    $("story-download").href = job.finalVideoUrl;
+    $("story-title").textContent = analysis.title || "Story";
+    const list = $("story-beats");
+    list.replaceChildren(...analysis.beats.map((b, i) => {
+      const btn = el("button", { type: "button" }, `${fmt(b.start)} · ${b.headline || `Beat ${i + 1}`}`);
+      btn.onclick = () => { video.currentTime = b.start + 0.01; video.play(); };
+      return el("li", {}, "").appendChild(btn).parentNode;
+    }));
+    $("story-summary").replaceChildren(...(analysis.summary || []).map((line) => el("li", {}, line)));
+    const show = () => {
+      const t = video.currentTime;
+      const i = analysis.beats.findIndex((b) => b.start <= t && t < b.end);
+      list.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === i));
+      const b = analysis.beats[i];
+      $("beat-time").textContent = b ? `BEAT ${i + 1} · ${fmt(b.start)}–${fmt(b.end)}` : "END";
+      $("beat-headline").textContent = b ? b.headline : analysis.title;
+      $("beat-commentary").textContent = b ? b.commentary : (analysis.summary || []).join(" ");
+      $("beat-stat").textContent = b && b.stat ? `${b.stat.value} · ${b.stat.label}${b.stat.source === "official" ? " (official)" : ""}` : "";
+    };
+    video.addEventListener("timeupdate", show);
+    show();
+  };
+
   const poll = async () => {
     clearTimeout(state.timer);
     try {
@@ -175,7 +209,8 @@
       state.job = job;
       renderStages(job);
       if (job.state === "waiting" && job.stage === "await_court_points") showCourtTool(job);
-      if (job.state === "completed") return showResults(job);
+      if (job.reviewVideoUrl) showResults(job);
+      if (job.state === "completed") return showStory(job);
       if (job.state === "failed") return;
     } catch (error) {
       $("pipe-message").textContent = error.message;
@@ -197,6 +232,10 @@
     $("pipe-run").disabled = !file;
   });
 
+  $("pipe-data-input").addEventListener("change", () => {
+    $("pipe-data-label").textContent = $("pipe-data-input").files[0]?.name ?? "Choose possession_data.json";
+  });
+
   $("pipe-run").addEventListener("click", async () => {
     $("pipe-run").disabled = true;
     try {
@@ -204,7 +243,9 @@
       $("pipe-message").textContent = "Uploading video…";
       $("pipe-status").hidden = false;
       const videoKey = await uploadFile(jobId, "video", $("pipe-video-input").files[0]);
-      await postJson("/api/jobs", { jobId, videoKey, roster: roster() });
+      const dataFile = $("pipe-data-input").files[0];
+      const dataKey = dataFile ? await uploadFile(jobId, "data", dataFile) : undefined;
+      await postJson("/api/jobs", { jobId, videoKey, dataKey, roster: roster(), drawTeam: $("pipe-draw").value || undefined });
       open(jobId);
     } catch (error) {
       $("pipe-message").textContent = error.message;
