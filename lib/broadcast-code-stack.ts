@@ -192,7 +192,7 @@ export class BroadcastCodeStack extends cdk.Stack {
     const agentApiHandler = new lambda.Function(this, "AgentApiHandler", {
       runtime: lambda.Runtime.PYTHON_3_12,
       handler: "handler.main",
-      code: lambda.Code.fromAsset("agent/api"),
+      code: lambda.Code.fromAsset("agent/api", { exclude: ["**/__pycache__/**", "**/*.pyc"] }),
       role: workloadRole,
       memorySize: 512,
       timeout: cdk.Duration.seconds(120),
@@ -229,6 +229,12 @@ export class BroadcastCodeStack extends cdk.Stack {
         readTimeout: cdk.Duration.seconds(120),
       },
     );
+    const reviewBehavior: cloudfront.BehaviorOptions = {
+      origin: origins.S3BucketOrigin.withOriginAccessControl(uploadBucket),
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+    };
 
     const distribution = new cloudfront.Distribution(this, "SiteDistribution", {
       defaultRootObject: "index.html",
@@ -239,13 +245,15 @@ export class BroadcastCodeStack extends cdk.Stack {
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
       },
       additionalBehaviors: {
-        // Pipeline artifacts (review video, keyframes, JSON); not cached because re-runs overwrite them.
-        "runs/*": {
-          origin: origins.S3BucketOrigin.withOriginAccessControl(uploadBucket),
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
-          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-        },
+        // Expose only review assets, never run metadata, task tokens, or normalized footage.
+        "runs/*/debug.mp4": reviewBehavior,
+        "runs/*/identities.json": reviewBehavior,
+        "runs/*/homography.json": reviewBehavior,
+        "runs/*/frames/*.jpg": reviewBehavior,
+        "runs/*/final.mp4": reviewBehavior,
+        "runs/*/captions.vtt": reviewBehavior,
+        "runs/*/poster.jpg": reviewBehavior,
+        "runs/*/analysis.json": reviewBehavior,
         "api/*": {
           origin: apiOrigin,
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
