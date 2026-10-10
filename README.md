@@ -7,7 +7,7 @@ Hackathon project: NBA annotated video, tactical reasoning, and interactive Clou
 - Deployed from merged `main` to the confirmed Team36 account (`342118740427`, `us-east-1`) on 2026-10-10. `BroadcastCodeStack` and the CloudFront distribution report deployed; homepage and `/api/health` smoke checks passed. The public site is https://dp9r75kc4wgdr.cloudfront.net.
 - The deployed stack includes private S3 uploads/results, API Gateway + Lambda, a Step Functions video worker, CloudFront, and existing Bedrock AgentCore Harnesses. Worker stages now include detection/tracking, scorebug event extraction, official-data joining, video-derived metrics, storyboard generation, Polly voice, broadcast rendering, and publishing.
 - PR #5 added the CloudFront artifact allowlist: review assets plus `final.mp4`, `captions.vtt`, `poster.jpg`, and `analysis.json`; internal job/task-token files do not have a broad public `runs/*` route.
-- **Still unverified end to end:** No post-deployment job has yet confirmed the complete upload → analysis → AgentCore/Polly → final MP4 → browser playback path. Detection tracks are estimates and are not confirmed player identities. Official advanced metrics and arbitrary-game data ingestion are not established; keep sources and human review visible.
+- A Team36 Step Functions execution completed at 16:45 UTC+8 on 2026-10-10 and published `analysis.json`, `final.mp4`, `captions.vtt`, and `poster.jpg`. Public API status, artifact HEAD requests, and advancing browser playback were checked. Tactical accuracy still requires human review. Detection tracks are estimates and are not confirmed player identities. Official advanced metrics and arbitrary-game data ingestion are not established.
 - Local frame extraction and rendering utilities remain useful for offline review. Demo fixtures must remain labeled as demos.
 
 ## Local code validation (AWS not needed)
@@ -75,12 +75,9 @@ bash scripts/deploy.sh
 ```
 
 The deployment on 2026-10-10 updated CDK, synced the static site, completed a
-CloudFront invalidation, and passed homepage plus `/api/health` checks. The
-merged worker implements video analysis and annotated output stages, but the
-full production path still needs an authorized end-to-end run. On this Mac,
-the current deploy script's `mapfile` command is not supported by the default
-Bash 3.2; the successful deployment used the same bounded steps directly.
-Fix that script portability issue before relying on it for the next deploy.
+CloudFront invalidation, and passed homepage plus `/api/health` checks. A later
+Team36 run completed all pipeline stages and produced the expected final files.
+`scripts/deploy.sh` now uses Bash 3.2-compatible output parsing.
 
 ## Offline development and baseline video tracking
 

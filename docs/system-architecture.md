@@ -1,5 +1,9 @@
 # CourtVision AI — current implementation and target architecture
 
+> Historical architecture proposal. The worker, Step Functions and job API
+> described below as future work have since been deployed. See `README.md`
+> and `docs/hackathon-run-log-2026-10-10.md` for observed status.
+
 ## Competition constraints
 
 - GitHub repository must remain **private** and connected in Team Portal.

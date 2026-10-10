@@ -26,6 +26,10 @@ def _status(prefix: str, **fields) -> None:
         doc = json.loads(s3.get_object(Bucket=BUCKET, Key=key)["Body"].read())
     except s3.exceptions.NoSuchKey:
         doc = {"history": []}
+    if fields.get("state") != "waiting":
+        doc["message"] = fields.get("message")
+    if fields.get("state") == "running":
+        doc["error"] = None
     doc.update(fields, updated_at=datetime.now(timezone.utc).isoformat())
     doc["history"] = (doc.get("history", []) + [{k: fields[k] for k in ("stage", "state") if k in fields}])[-50:]
     s3.put_object(Bucket=BUCKET, Key=key, Body=json.dumps(doc).encode(), ContentType="application/json")
@@ -41,7 +45,8 @@ def _sync_down(prefix: str, run_dir: Path) -> None:
 
 
 def _sync_up(prefix: str, run_dir: Path, since: float) -> None:
-    types = {".json": "application/json", ".mp4": "video/mp4", ".jpg": "image/jpeg"}
+    types = {".json": "application/json", ".mp4": "video/mp4", ".jpg": "image/jpeg",
+             ".vtt": "text/vtt; charset=utf-8", ".mp3": "audio/mpeg"}
     for path in run_dir.rglob("*"):
         if path.is_file() and path.stat().st_mtime >= since and not path.name.endswith("_raw.mp4"):
             s3.upload_file(str(path), BUCKET, prefix + str(path.relative_to(run_dir)),

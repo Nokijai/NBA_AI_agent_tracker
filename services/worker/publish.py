@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-SOURCE = {"official_scorebug_ocr": "official", "inferred_vlm": "inferred"}
+SOURCE = {"official_scorebug_ocr": "estimated", "inferred_vlm": "inferred"}
 
 
 def run(run_dir: Path) -> dict:
@@ -10,9 +10,11 @@ def run(run_dir: Path) -> dict:
     board, events, metrics = load("storyboard.json"), load("events.json"), load("metrics.json")
     run_id = run_dir.name
     out_events = [{"timestamp_seconds": round(e["t"], 2), "event_type": e["type"], "source": SOURCE.get(e["source"], "inferred"),
-                   "confidence": e.get("confidence"), "player_id": e.get("actor"), "description": e.get("description", "")}
+                   "source_detail": e.get("source"), "confidence": e.get("confidence"),
+                   "player_id": e.get("actor"), "description": e.get("description", "")}
                   for e in events.get("events", [])]
-    out_events += [{"timestamp_seconds": c["t"], "event_type": "score_change", "source": "official", "confidence": c["confidence"],
+    out_events += [{"timestamp_seconds": c["t"], "event_type": "score_change", "source": "estimated",
+                    "source_detail": c.get("source", "scorebug_ocr"), "confidence": c["confidence"],
                     "player_id": None, "description": f"+{c['points']} {c.get('team') or ''}".strip()}
                    for c in events.get("score_changes", [])]
     overlays, commentary = [], []

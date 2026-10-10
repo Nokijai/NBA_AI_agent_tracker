@@ -115,6 +115,27 @@ class StoryStagesTests(unittest.TestCase):
         sources = schema["properties"]["events"]["items"]["properties"]["source"]["enum"]
         self.assertTrue(all(e["source"] in sources for e in doc["events"] + doc["commentary"]))
         self.assertFalse(doc["is_demo"])
+        self.assertEqual(doc["events"][-1]["source"], "estimated")
+        self.assertEqual(doc["events"][-1]["source_detail"], "scorebug_ocr")
+
+    def test_unconfirmed_identity_has_no_name_or_official_stats_in_story(self):
+        from services.worker.storyboard import facts
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            docs = {
+                "meta.json": {"duration": 5},
+                "identities.json": {"tracks": {"1": {"role": "player", "team": "HOU", "number": "1",
+                                                     "name": "Unverified Name", "confirmed": False}}},
+                "events.json": {"events": []},
+                "metrics.json": {"series": [], "key_moments": [], "summary": {}},
+                "possession_data.json": {"players_on_video": [{"team": "HOU", "number": "1",
+                                                               "stats": {"gravity": 99}}]},
+            }
+            for name, doc in docs.items():
+                (run / name).write_text(json.dumps(doc))
+            player = facts(run)["players"][0]
+        self.assertIsNone(player["name"])
+        self.assertNotIn("official_stats", player)
 
 
 if __name__ == "__main__":

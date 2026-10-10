@@ -60,10 +60,11 @@ def facts(run_dir: Path) -> dict:
         if v.get("role") == "player" and v.get("number"):
             label = f"{v['team']}#{v['number']}"
             players.setdefault(label, {"label": label, "team": v["team"], "number": v["number"],
-                                       "name": v.get("name"), "source": "video jersey OCR"})
+                                       "name": v.get("name") if v.get("confirmed") else None,
+                                       "source": "human-confirmed identity" if v.get("confirmed") else "estimated video jersey OCR"})
     for p in possession.get("players_on_video", []):
         label = f"{p['team']}#{p['number']}"
-        if label in players and p.get("stats"):
+        if label in players and players[label]["source"] == "human-confirmed identity" and p.get("stats"):
             players[label]["official_stats"] = p["stats"]
     return {
         "clip": {"duration_s": round(meta["duration"], 1), "period": events.get("period"),
@@ -206,6 +207,9 @@ def run(run_dir: Path, agent=ask_agent) -> dict:
         raise RuntimeError(f"Storyboard agent returned no usable JSON: {errors[:3]}")
     if errors:
         board = scrub(board, fact)
+        remaining = validate(board, fact)
+        if remaining:
+            raise RuntimeError(f"Storyboard failed validation after retry: {remaining[:3]}")
     for b in board["beats"]:
         b["overlays"] = [o for o in b.get("overlays") or [] if o in OVERLAYS]
     board.update(engine=engine, attempts=attempts, validation_errors_before_scrub=errors,
