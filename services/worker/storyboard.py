@@ -130,7 +130,7 @@ def validate(board: dict, fact: dict) -> list[str]:
                     errors.append(f"beat {i}: number {n} not in facts")
         words = len(str(b.get("commentary", "")).split())
         if words > 2.6 * (end - start) + 2:
-            errors.append(f"beat {i}: commentary has {words} words for a {end - start:.1f} s beat (max {int(2.4 * (end - start))})")
+            errors.append(f"beat {i}: commentary has {words} words for a {end - start:.1f} s beat (max {int(2.6 * (end - start) + 2)})")
     for line in board.get("summary", []):
         for n in NUMBER.findall(str(line)):
             if round(float(n), 3) not in allowed:
@@ -171,6 +171,8 @@ def scrub(board: dict, fact: dict) -> dict:
     labels = {p["label"] for p in fact["players"]}
     for b in board["beats"]:
         b["commentary"] = " ".join(s for s in re.split(r"(?<=[.!?])\s+", str(b.get("commentary", ""))) if ok(s))
+        if len(b["commentary"].split()) > 2.6 * (float(b["end"]) - float(b["start"])) + 2:
+            b["commentary"] = ""
         if not ok(b.get("headline", "")):
             b["headline"] = ""
         if b.get("stat") and not (ok(b["stat"].get("label")) and ok(b["stat"].get("value"))):

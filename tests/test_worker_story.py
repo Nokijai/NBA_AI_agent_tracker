@@ -63,6 +63,10 @@ class StoryStagesTests(unittest.TestCase):
         cleaned = scrub(bad, fact)
         self.assertEqual(cleaned["beats"][0]["commentary"], "")
         self.assertEqual(cleaned["summary"], [])
+        long = {"beats": [beat(0, 3, "One two three four five six seven eight nine ten."),
+                          beat(3, 6, "Fine."), beat(6, 9, "Fine.")], "summary": []}
+        self.assertTrue(any("commentary" in e for e in validate(long, fact)))
+        self.assertEqual(validate(scrub(long, fact), fact), [])
 
     def test_captions(self):
         from services.worker.voice import captions
