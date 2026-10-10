@@ -1,0 +1,3 @@
+# Install in a separate local virtualenv; do NOT package this GPU/CPU stack into Lambda.
+opencv-python-headless>=4.8,<5
+ultralytics>=8.3,<9
