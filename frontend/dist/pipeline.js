@@ -156,10 +156,10 @@
         .sort((a, b) => b.frames - a.frames).slice(0, 30);
       const table = $("pipe-identities");
       table.replaceChildren(el("tr", {}, ""));
-      table.firstChild.append(...["Track", "Role", "Team", "#", "Confidence", "Frames"].map((h) => el("th", {}, h)));
+      table.firstChild.append(...["Track", "Role", "Team", "#", "Name", "Confidence", "Frames"].map((h) => el("th", {}, h)));
       for (const t of rows) {
         const tr = el("tr");
-        tr.append(...[t.track_id, t.role, t.team || "—", t.number || "?", t.confidence ?? "—", t.frames].map((v) => el("td", {}, String(v))));
+        tr.append(...[t.track_id, t.role, t.team || "—", t.number || "?", t.name || "—", t.confidence ?? "—", t.frames].map((v) => el("td", {}, String(v))));
         table.append(tr);
       }
       const drift = hom.validation.map((v) => `frame ${v.from_f}→${v.to_f}: ${v.mean_error_ft} ft`).join(" · ");
