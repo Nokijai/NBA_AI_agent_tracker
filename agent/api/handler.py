@@ -15,7 +15,8 @@ REGION = "us-east-1"
 BUCKET = os.environ["UPLOAD_BUCKET"]
 HARNESS_ARN = os.environ["HARNESS_ARN"]
 STATE_MACHINE_ARN = os.environ.get("STATE_MACHINE_ARN", "")
-RERUN_STAGES = ("normalize", "court", "identify", "review_render")
+RERUN_STAGES = ("normalize", "court", "identify", "review_render", "events", "storyboard", "render")
+DRAW_TEAMS = ("Rockets", "Mavericks")
 JOB_ROUTE = re.compile(r"/api/jobs(?:/([0-9a-fA-F-]{36})(?:/(court-points|rerun))?)?$")
 SAFE_ANALYSIS = {
     "summary": "Structured input received; values are preserved as provided.",
@@ -198,7 +199,20 @@ def _create_job(payload: dict) -> dict:
     if not video_key.startswith(f"input/{job_id}/video/"):
         raise ValueError("The video key does not belong to this job.")
     s3.head_object(Bucket=BUCKET, Key=video_key)
-    _put_json(f"runs/{job_id}/request.json", {"videoKey": video_key, "created_at": int(time.time())})
+    draw_team = payload.get("drawTeam")
+    if draw_team is not None and draw_team not in DRAW_TEAMS:
+        raise ValueError(f"drawTeam must be one of {', '.join(DRAW_TEAMS)}")
+    _put_json(f"runs/{job_id}/request.json", {"videoKey": video_key, "drawTeam": draw_team, "created_at": int(time.time())})
+    data_key = payload.get("dataKey")
+    if data_key:  # official deep-court data: JSON only for the pipeline adapter (stage 7)
+        if not data_key.startswith(f"input/{job_id}/data/") or not data_key.lower().endswith(".json"):
+            raise ValueError("The data key must be a JSON upload for this job.")
+        if s3.head_object(Bucket=BUCKET, Key=data_key)["ContentLength"] > 5 * 1024 * 1024:
+            raise ValueError("Official data must be 5 MB or smaller.")
+        json.loads(s3.get_object(Bucket=BUCKET, Key=data_key)["Body"].read())  # reject non-JSON early
+        s3.copy_object(Bucket=BUCKET, Key=f"runs/{job_id}/official_data.json",
+                       CopySource={"Bucket": BUCKET, "Key": data_key}, ContentType="application/json",
+                       MetadataDirective="REPLACE")
     if payload.get("roster"):
         _put_json(f"runs/{job_id}/roster.json", _roster(payload["roster"]))
     return {"jobId": job_id, "status": "queued", "executionArn": _start(job_id, "normalize")}
@@ -214,13 +228,19 @@ def _get_job(job_id: str) -> dict:
         if execution["status"] in ("FAILED", "TIMED_OUT", "ABORTED"):
             status.update(state="failed", error=status.get("error") or f"Pipeline {execution['status'].lower()}")
     frames = _get_json(prefix + "frames/index.json", {"frames": []})
+    finished = {h.get("stage") for h in status.get("history", []) if h.get("state") in ("done", "completed")}
+    completed = status.get("state") == "completed"
     return {
         "jobId": job_id, "stage": status.get("stage"), "state": status.get("state"),
         "message": status.get("message"), "error": status.get("error"), "updatedAt": status.get("updated_at"),
         "keyframes": [{"f": f, "url": f"/{prefix}frames/f{f:04d}.jpg"} for f in frames["frames"]],
         "frameSize": [frames.get("width"), frames.get("height")],
-        "reviewVideoUrl": f"/{prefix}debug.mp4" if status.get("state") == "completed" else None,
+        "reviewVideoUrl": f"/{prefix}debug.mp4" if "review_render" in finished else None,
         "identitiesUrl": f"/{prefix}identities.json", "homographyUrl": f"/{prefix}homography.json",
+        "finalVideoUrl": f"/{prefix}final.mp4" if completed else None,
+        "captionsUrl": f"/{prefix}captions.vtt" if completed else None,
+        "posterUrl": f"/{prefix}poster.jpg" if completed else None,
+        "analysisUrl": f"/{prefix}analysis.json" if completed else None,
     }
 
 

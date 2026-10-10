@@ -26,6 +26,8 @@ def main() -> int:
     p.add_argument("video")
     p.add_argument("--roster")
     p.add_argument("--court-points", required=True, help="court_points.json to submit when the pipeline waits")
+    p.add_argument("--data", help="official deep-court JSON to attach")
+    p.add_argument("--draw-team", choices=["Rockets", "Mavericks"])
     p.add_argument("--timeout", type=int, default=2400)
     a = p.parse_args()
     base = a.base_url.rstrip("/")
@@ -34,7 +36,14 @@ def main() -> int:
     form = [arg for k, v in up["fields"].items() for arg in ("-F", f"{k}={v}")]
     subprocess.run(["curl", "-fsS", *form, "-F", f"file=@{a.video}", up["url"]], check=True)
     roster = json.load(open(a.roster)) if a.roster else None
-    call(base, "/api/jobs", {"jobId": job_id, "videoKey": up["key"], "roster": roster}, "POST")
+    data_key = None
+    if a.data:
+        up_data = call(base, "/api/upload-url", {"jobId": job_id, "kind": "data", "filename": "official.json"}, "POST")
+        form = [arg for k, v in up_data["fields"].items() for arg in ("-F", f"{k}={v}")]
+        subprocess.run(["curl", "-fsS", *form, "-F", f"file=@{a.data}", up_data["url"]], check=True)
+        data_key = up_data["key"]
+    call(base, "/api/jobs", {"jobId": job_id, "videoKey": up["key"], "roster": roster, "dataKey": data_key,
+                             "drawTeam": a.draw_team}, "POST")
     print(f"job {job_id} started; {base}/#job={job_id}", flush=True)
     began, submitted, last = time.time(), False, None
     while time.time() - began < a.timeout:
@@ -55,8 +64,11 @@ def main() -> int:
             hom = call(base, job["homographyUrl"])
             players = [t for t in ident["tracks"].values() if t["role"] == "player"]
             numbered = sorted({(t["team"], t["number"]) for t in players if t["number"]})
-            print(json.dumps({"review_video": base + job["reviewVideoUrl"], "anchors": hom["anchors"],
-                              "drift": hom["validation"], "players_numbered": numbered}, indent=1))
+            analysis = call(base, job["analysisUrl"])
+            print(json.dumps({"final_video": base + job["finalVideoUrl"], "review_video": base + job["reviewVideoUrl"],
+                              "title": analysis.get("title"), "engine": analysis.get("storyboard_engine"),
+                              "beats": [(b["start"], b["end"], b.get("headline")) for b in analysis["beats"]],
+                              "anchors": hom["anchors"], "drift": hom["validation"], "players_numbered": numbered}, indent=1))
             return 0
         time.sleep(5)
     print("timed out")

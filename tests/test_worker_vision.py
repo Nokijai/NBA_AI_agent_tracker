@@ -90,6 +90,15 @@ class WorkerVisionTests(unittest.TestCase):
         self.assertEqual(labels[2], labels[3])
         self.assertEqual(len({labels[0], labels[2], labels[4]}), 3)
 
+    def test_fill_names_from_saved_roster_keeps_given_names(self):
+        from services.worker.identify import fill_names
+        roster = {"teams": [{"abbr": "HOU", "players": [{"number": "1"}, {"number": "7", "name": "Typed"}, {"number": "99"}]}]}
+        fill_names(roster)
+        p = roster["teams"][0]["players"]
+        self.assertEqual(p[0]["name"], "Amen Thompson")
+        self.assertEqual(p[1]["name"], "Typed")
+        self.assertNotIn("name", p[2])
+
 
 if __name__ == "__main__":
     unittest.main()

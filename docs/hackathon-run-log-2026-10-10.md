@@ -76,3 +76,20 @@ This log records commands, observed results, blockers, and the next corrective a
 - Moved narration above the play and delayed result cards until after the basket. Updated both OpenCV and FFmpeg paths, then rendered again. The original scorebugs remain visible in the inspected final frames.
 - **Analysis:** This is a source-backed, locally rendered vertical slice, not an automated tactical analysis or official xFG/gravity/leverage computation. Manual timing and observed-action labels need human review before any public presentation.
 - **Next action:** Agree with the web/API owner on exposing source URLs and review status in the analysis contract; then automate scorebug-to-PBP alignment and stage the event/story renderer after identity review.
+
+## Step 10 — Integrate the unmerged stages 6–12 branch (about 13:45)
+
+- Compared all remote feature branches with `origin/main`. `feat/stages-6-12` is the only unmerged `feat/*` branch; its tip is `de24996` and it contains stages 6–12 plus roster-name filling. The deploy-foundation, hackathon-deployment-foundation, infra-pipeline, and worker-vision branches are ancestors of main.
+- Git auto-merged the source trees without textual conflict. Inspection found a semantic conflict: the feature branch reintroduced the broad `runs/*` CloudFront behavior, which would expose internal status/request/task-token objects again. The feature also needs public delivery for `final.mp4`, `captions.vtt`, `poster.jpg`, and `analysis.json`.
+- Integrated onto an isolated `codex/merge-stages-6-12` branch. Kept the four existing review patterns and added those four exact output patterns, all with the same read-only review behavior; no broad `runs/*` pattern remains in the synthesized distribution.
+- `npm run build`, `cdk synth BroadcastCodeStack --profile nba --quiet`, `git diff --check`, and Python bytecode compilation of the new stages passed. Targeted pytest could not run because this host's Python has no `pytest` module. The original shared `feat/stages-6-12` branch and live AWS stack have not been changed.
+- **Analysis:** The merge conflict is resolved in a review branch, with the artifact exposure guard preserved and final pipeline outputs reachable. This is not a production deployment; the new stages still need tests and an end-to-end run in the approved team account.
+- **Next action:** Open a PR from the integration branch, inspect CI and code review feedback, then ask before deploying these new stages to the live stack.
+
+## Step 11 — Diagnose GitHub connectivity and verify the integration PR (about 13:55)
+
+- `gh auth status` confirms the existing GitHub account is active with repo scope. Read-only requests to `github.com` and `api.github.com` returned HTTP 200; `gh api rate_limit` reported 4,999 of 5,000 core requests remaining, and `git ls-remote` succeeded.
+- One earlier `gh pr view` call returned a transient `error connecting to api.github.com`; repeating the API and Git checks succeeded. This indicates a temporary API/network failure rather than invalid credentials. The default local sandbox also blocks network calls unless the command is run with elevated network permission.
+- Opened PR #5 from `codex/merge-stages-6-12`. GitHub reports it mergeable and the `Offline code checks` workflow passed. The workflow installs worker requirements and runs Python `unittest`; the local pytest command had failed only because pytest is not installed here.
+- **Analysis:** GitHub access is currently healthy through the existing authenticated CLI. No credential reset or token change is warranted. The integration is ready for code review, but CI does not replace an AWS end-to-end run.
+- **Next action:** Review PR #5's new event, data, metrics, storyboard, voice, and publish stages; only then deploy and run an authorized sample through the full pipeline.

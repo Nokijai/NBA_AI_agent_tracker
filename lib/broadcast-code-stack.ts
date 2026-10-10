@@ -88,6 +88,32 @@ export class BroadcastCodeStack extends cdk.Stack {
       timeoutSeconds: 120,
     });
 
+    // Storyboard agent (PLAN stage 9). Separate from the formatter harness above so /api/analyze
+    // keeps its exact safe-output contract. Facts-only prompting; the worker validates every number.
+    const storyboardHarness = new bedrockagentcore.CfnHarness(this, "StoryboardAgentHarness", {
+      harnessName: "team36_storyboard_agent",
+      executionRoleArn: `arn:aws:iam::${this.account}:role/NBAHackathonWorkloadRole`,
+      model: {
+        bedrockModelConfig: {
+          modelId: "global.anthropic.claude-sonnet-4-6",
+          maxTokens: 4096,
+          temperature: 0.2,
+        },
+      },
+      allowedTools: [],
+      systemPrompt: [
+        {
+          text:
+            "You are an NBA broadcast tactical storyteller. You explain one possession to fans using ONLY " +
+            "the facts in the user's message. You never invent statistics, names, outcomes or context. " +
+            "You reply with exactly the JSON the user asks for and nothing else.",
+        },
+      ],
+      maxIterations: 1,
+      maxTokens: 4096,
+      timeoutSeconds: 300,
+    });
+
     // Vision worker: one container image, one stage per invocation (services/worker/handler.py).
     // arm64 so the image builds natively on Apple-silicon laptops; 10 GB gives 6 vCPUs.
     const workerFn = new lambda.DockerImageFunction(this, "VisionWorker", {
@@ -97,7 +123,10 @@ export class BroadcastCodeStack extends cdk.Stack {
       memorySize: 10240,
       ephemeralStorageSize: cdk.Size.gibibytes(10),
       timeout: cdk.Duration.minutes(15),
-      environment: { ARTIFACT_BUCKET: uploadBucket.bucketName },
+      environment: {
+        ARTIFACT_BUCKET: uploadBucket.bucketName,
+        STORYBOARD_HARNESS_ARN: storyboardHarness.attrArn,
+      },
     });
 
     const stage = (name: string) =>
@@ -115,6 +144,9 @@ export class BroadcastCodeStack extends cdk.Stack {
     const courtStage = stage("court");
     const identifyStage = stage("identify");
     const reviewStage = stage("review_render");
+    const eventsStage = stage("events");
+    const storyboardStage = stage("storyboard");
+    const renderStage = stage("render");
     // Human-in-the-loop: wait until the court points are submitted via PUT /api/jobs/{id}/court-points.
     const awaitCourtPoints = new tasks.LambdaInvoke(this, "AwaitCourtPoints", {
       lambdaFunction: workerFn,
@@ -134,11 +166,21 @@ export class BroadcastCodeStack extends cdk.Stack {
       .next(courtStage)
       .next(identifyStage)
       .next(reviewStage)
+      .next(eventsStage)
+      .next(stage("data_join"))
+      .next(stage("metrics"))
+      .next(storyboardStage)
+      .next(stage("voice"))
+      .next(renderStage)
+      .next(stage("publish"))
       .next(new sfn.Succeed(this, "PipelineDone"));
     const startAt = new sfn.Choice(this, "StartAt")
       .when(sfn.Condition.stringEquals("$.start_at", "court"), courtStage)
       .when(sfn.Condition.stringEquals("$.start_at", "identify"), identifyStage)
       .when(sfn.Condition.stringEquals("$.start_at", "review_render"), reviewStage)
+      .when(sfn.Condition.stringEquals("$.start_at", "events"), eventsStage)
+      .when(sfn.Condition.stringEquals("$.start_at", "storyboard"), storyboardStage)
+      .when(sfn.Condition.stringEquals("$.start_at", "render"), renderStage)
       .otherwise(normalizeStage);
     const pipeline = new sfn.StateMachine(this, "VisionPipeline", {
       stateMachineName: "team36-courtvision-pipeline",
@@ -208,6 +250,10 @@ export class BroadcastCodeStack extends cdk.Stack {
         "runs/*/identities.json": reviewBehavior,
         "runs/*/homography.json": reviewBehavior,
         "runs/*/frames/*.jpg": reviewBehavior,
+        "runs/*/final.mp4": reviewBehavior,
+        "runs/*/captions.vtt": reviewBehavior,
+        "runs/*/poster.jpg": reviewBehavior,
+        "runs/*/analysis.json": reviewBehavior,
         "api/*": {
           origin: apiOrigin,
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
@@ -241,6 +287,11 @@ export class BroadcastCodeStack extends cdk.Stack {
     new cdk.CfnOutput(this, "AgentHarnessArn", {
       value: harness.attrArn,
       description: "Amazon Bedrock AgentCore Harness ARN",
+    });
+
+    new cdk.CfnOutput(this, "StoryboardHarnessArn", {
+      value: storyboardHarness.attrArn,
+      description: "AgentCore storyboard agent",
     });
 
     new cdk.CfnOutput(this, "PipelineArn", {

@@ -66,7 +66,21 @@ button.link { width: auto; padding: 0 4px; color: #ff9a52; background: none; }
 #pipe-video { width: 100%; border-radius: 12px; background: #000; }
 .identities { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .identities th, .identities td { padding: 6px 8px; border-bottom: 1px solid #ffffff14; text-align: left; }
+.upload-box.draw select { width: 100%; padding: 10px; border: 1px solid #ffffff26; border-radius: 9px; color: #f4f6fb; background: #090b10; font: inherit; }
+.story-grid { display: grid; grid-template-columns: 2.2fr 1fr; gap: 16px; align-items: start; }
+#story-video { width: 100%; border-radius: 12px; background: #000; }
+.beat-card { padding: 18px; border: 1px solid #ff7a1a55; border-radius: 14px; background: #090b10; min-height: 180px; }
+.beat-card h4 { margin: 0 0 8px; font-size: 1.25rem; }
+.beat-card p { color: #c9cfda; line-height: 1.5; }
+.beat-stat { color: #ffd25a !important; font-weight: 800; }
+.beats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0; list-style: none; margin: 14px 0; }
+.beats button { width: 100%; padding: 10px; text-align: left; color: #f4f6fb; background: #1a1f29; font-weight: 600; font-size: .82rem; }
+.beats button.on { color: #15100c; background: #ff8b37; }
+.summary { color: #ffd2a6; line-height: 1.7; }
+#pipe-results summary { cursor: pointer; color: #b6bdc9; margin-top: 18px; }
+.notice a { color: #ff9a52; }
 @media (max-width: 800px) {
+  .story-grid { grid-template-columns: 1fr; }
   .team-row { grid-template-columns: 1fr 1fr; }
   .team-row input[id$="numbers"] { grid-column: 1 / -1; }
   .hero, .upload-grid { grid-template-columns: 1fr; }

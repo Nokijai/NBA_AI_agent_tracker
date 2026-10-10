@@ -31,6 +31,7 @@
             <span class="player player-c">23</span>
             <span class="shot-line"></span>
           </div>
+          <p class="notice">Illustration only — not an analysed play.</p>
           <div class="metric-row">
             <div><span>Shot quality</span><strong>68%</strong></div>
             <div><span>Gravity</span><strong>0.81</strong></div>
@@ -72,8 +73,8 @@
       <section class="workspace pipeline" aria-labelledby="pipe-title">
         <header>
           <div>
-            <p class="eyebrow">VISION PIPELINE · STAGES 1–5</p>
-            <h2 id="pipe-title">Track players, map the court, identify jerseys</h2>
+            <p class="eyebrow">POSSESSION STORY PIPELINE</p>
+            <h2 id="pipe-title">From one possession clip to a narrated tactical story</h2>
           </div>
           <span class="status">Video-derived estimates</span>
         </header>
@@ -98,7 +99,20 @@
             </div>
           </fieldset>
         </div>
-        <button id="pipe-run" disabled>Run vision pipeline</button>
+        <div class="upload-grid">
+          <label class="upload-box">
+            <span>03 · OFFICIAL DEEP-COURT DATA (OPTIONAL JSON)</span>
+            <strong id="pipe-data-label">Choose possession_data.json</strong>
+            <input id="pipe-data-input" type="file" accept=".json,application/json" />
+          </label>
+          <label class="upload-box draw">
+            <span>04 · DRAW RESULT (LABELLED IN THE VIDEO)</span>
+            <select id="pipe-draw" aria-label="Draw result">
+              <option value="">Not set</option><option>Rockets</option><option>Mavericks</option>
+            </select>
+          </label>
+        </div>
+        <button id="pipe-run" disabled>Run possession pipeline</button>
 
         <section id="pipe-status" class="result" hidden aria-live="polite">
           <p class="notice">Job <code id="pipe-job"></code></p>
@@ -120,14 +134,31 @@
             <button id="pipe-submit" disabled>Click at least 4 landmarks on one keyframe</button>
           </div>
 
-          <div id="pipe-results" hidden>
-            <h3>Review video</h3>
+          <div id="pipe-story" hidden>
+            <h3 id="story-title">Story</h3>
+            <div class="story-grid">
+              <video id="story-video" controls playsinline crossorigin="anonymous"></video>
+              <aside class="beat-card" aria-live="polite">
+                <p class="eyebrow" id="beat-time">BEAT</p>
+                <h4 id="beat-headline"></h4>
+                <p id="beat-commentary"></p>
+                <p class="beat-stat" id="beat-stat"></p>
+              </aside>
+            </div>
+            <ol id="story-beats" class="beats"></ol>
+            <ul id="story-summary" class="summary"></ul>
+            <p class="notice">AI-generated commentary (AgentCore storyboard agent + Amazon Polly). Every number on screen
+              comes from the official data or is labelled as a video estimate. <a id="story-download" href="#">Download MP4</a></p>
+          </div>
+
+          <details id="pipe-results" hidden>
+            <summary>Tracking review (stages 1–5)</summary>
             <video id="pipe-video" controls playsinline></video>
             <p id="pipe-court-quality" class="notice"></p>
             <p class="notice">Boxes, teams and numbers are estimates from the video (YOLOv8 + Rekognition + Qwen3-VL),
               not official tracking data. Unconfirmed numbers show as “?”.</p>
             <table id="pipe-identities" class="identities"></table>
-          </div>
+          </details>
         </section>
       </section>
     </main>
