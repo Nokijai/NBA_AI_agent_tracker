@@ -127,3 +127,17 @@ weights, ffmpeg, and Python dependencies; it does not yet invoke AWS AgentCore.
 - [Proposed versioned analysis contract](packages/contracts/analysis.schema.json)
 - [Clearly labeled UI mock result](fixtures/mock-analysis.json)
 - [Competition-day checklist](docs/competition-day.md)
+
+## Public live smoke tests (after CloudFront deployment)
+
+No AWS CLI credentials needed to test public front/API availability:
+
+```bash
+python3 tools/live_smoke_test.py --url https://YOUR_DOMAIN.cloudfront.net
+```
+
+To intentionally generate and upload one **synthetic** one-second video and one
+JSON test file, then invoke the **real** AgentCore Harness exactly once (may
+incur AWS charges), add `--invoke-agent`. Requires FFmpeg. This proves S3
+upload and data-only AgentCore routing, **not** video frame understanding.
+Never put credentials or an official competition clip in the smoke test.
