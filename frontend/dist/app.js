@@ -8,14 +8,14 @@ const RIM = [1256, 328];         // hand-placed rim position; the broadcast came
 // z = zoom, focus = "key" (follow #00) or a fixed point in video pixels, slow = playback rate (until `until`), cine = letterbox
 const CHAPTERS = [
   { t: 0, title: "The set", line: "Dallas ball, 15 on the shot clock. Houston leads 44–40.", z: 1.08, focus: [960, 600] },
-  { t: 1.6, title: "Watch #00", line: "Christie starts on the right side and cuts across the floor.", z: 1.55, focus: "key" },
+  { t: 1.6, title: "Watch #00", line: "Christie starts on the right side and cuts across. Off-ball perimeter gravity +6.0 this season: defenses follow him.", z: 1.55, focus: "key" },
   { t: 4.1, title: "Lost in traffic", line: "Bodies cross. The tracker drops him and the camera holds his path.", z: 1.2, focus: "key" },
-  { t: 6.7, title: "The catch", line: "He comes back to the ball on the right wing. Eight on the clock.", z: 1.6, focus: "key", cine: true },
+  { t: 6.7, title: "The catch", line: "He comes back to the ball on the right wing. 40.4% from three this season, +4.5 above expected.", z: 1.6, focus: "key", cine: true },
   { t: 10, title: "Clock bleeds", line: "Five left. Christie puts it on the floor and drives left.", z: 1.35, focus: "key" },
   { t: 12.6, title: "Attack", line: "Defender on his hip, two seconds to beat.", z: 1.9, focus: "key", cine: true },
-  { t: 13.9, title: "The shot", line: "Falling away with one second on the clock.", z: 2.1, focus: "key", cine: true, slow: 0.35 },
+  { t: 13.9, title: "The shot", line: "Falling away with one second on the clock. His hardest make this season had an 18.5% expected FG.", z: 2.1, focus: "key", cine: true, slow: 0.35 },
   { t: 14.45, title: "In the air", line: "He is on the floor before it lands. The shot clock freezes at 0.4.", z: 1.3, focus: [1000, 600], cine: true, slow: 0.5, until: 15.3 },
-  { t: 17.6, title: "Bang", line: "Christie hits the floor. The scorebug ticks to 43.", z: 1.06, focus: [960, 540], off: true },
+  { t: 17.6, title: "Bang", line: "Christie hits the floor. The scorebug ticks to 43. Win impact +1.19 this season (NBA leverage).", z: 1.06, focus: [960, 540], off: true },
 ];
 const FINAL_AT = 19.5;
 
