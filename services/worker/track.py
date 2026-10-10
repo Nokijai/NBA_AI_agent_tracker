@@ -4,6 +4,7 @@ Outputs tracks.json (per-track boxes), camera_motion.json (frame-to-frame homogr
 by the court stage) and fills segments[].type. Track ids carry no identity.
 """
 import json
+import os
 from pathlib import Path
 
 import cv2
@@ -14,7 +15,8 @@ from services.worker.segments import iter_frames
 
 HIGH, LOW, NEW = 0.4, 0.15, 0.5  # det confidence: first pass / second pass / start a track
 MAX_LOST = 45                    # frames a lost track may be re-associated (1.5 s)
-MIN_HITS = 15                    # drop tracks shorter than 0.5 s
+MIN_HITS = 15                    # drop tracks shorter than 0.5 s (counted after gap filling)
+DETECT_EVERY = int(os.environ.get("DETECT_EVERY", "2"))  # detector cost dominates (~1 s/frame on Lambda arm64)
 WIDE_MAX_HEIGHT = 0.3            # median person box height / frame height for a wide shot
 COLOR_GATE = 60.0                # Lab distance above which a detection cannot continue a track
 
@@ -170,7 +172,22 @@ class Tracker:
 
     def tracks(self) -> list[dict]:
         done = sorted(self.finished + self.active, key=lambda t: t["id"])
-        return [{"track_id": t["id"], "frames": t["frames"]} for t in done if len(t["frames"]) >= MIN_HITS]
+        out = [{"track_id": t["id"], "frames": fill_gaps(t["frames"], DETECT_EVERY)} for t in done]
+        return [t for t in out if len(t["frames"]) >= MIN_HITS]
+
+
+def fill_gaps(frames: list[dict], max_gap: int) -> list[dict]:
+    """Linearly interpolate boxes for frames skipped between detections (gap <= max_gap)."""
+    out = []
+    for a, b in zip(frames, frames[1:]):
+        out.append(a)
+        gap = b["f"] - a["f"]
+        if 1 < gap <= max_gap:
+            for k in range(1, gap):
+                w = k / gap
+                out.append({"f": a["f"] + k, "conf": min(a["conf"], b["conf"]), "interpolated": True,
+                            "bbox": [round((1 - w) * x + w * y, 1) for x, y in zip(a["bbox"], b["bbox"])]})
+    return out + frames[-1:]
 
 
 def run(run_dir: Path, detector=None) -> dict:
@@ -182,11 +199,12 @@ def run(run_dir: Path, detector=None) -> dict:
     camera, tracker = CameraMotion(meta["width"]), Tracker()
     motions, balls, heights, prev_G = [], [], {}, np.eye(3)
     for index, frame in enumerate(iter_frames(run_dir / "normalized.mp4")):
-        dets = detector(frame)
+        reset = index in starts and index > 0
+        # Detect on every DETECT_EVERY-th frame (and on cuts); camera motion runs on all frames.
+        dets = detector(frame) if index % DETECT_EVERY == 0 or reset else []
         people = [d for d in dets if d["cls"] == "person" and d["conf"] >= LOW]
         for d in people:
             d["lab"] = torso_color(frame, d["bbox"])
-        reset = index in starts and index > 0
         G, inliers = camera(frame, reset or index == 0)
         motions.append({"f": index, "G": np.round(G, 8).tolist(), "inliers": inliers})
         step = np.eye(3) if reset or index == 0 else G @ np.linalg.inv(prev_G)

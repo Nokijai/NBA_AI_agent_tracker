@@ -215,7 +215,7 @@ def _samples(frames: list[dict], others: dict[int, list], n: int) -> list[dict]:
     usable = []
     for fr in frames:
         x1, y1, x2, y2 = fr["bbox"]
-        if y2 - y1 < MIN_BOX_H:
+        if y2 - y1 < MIN_BOX_H or fr.get("interpolated"):  # crop only where the detector saw the player
             continue
         rest = np.array([b for b in others.get(fr["f"], []) if b != fr["bbox"]]).reshape(-1, 4)
         if len(rest) and iou(np.array([fr["bbox"]]), rest).max() > 0.05:
