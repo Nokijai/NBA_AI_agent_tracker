@@ -14,7 +14,10 @@ class Detector:
         import onnxruntime as ort
         if not Path(model).is_file():
             raise FileNotFoundError(f"Detector model missing: {model} (see services/worker/export_model.sh)")
-        self.session = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        # onnxruntime cannot read the CPU list on Lambda ("Error in cpuinfo") and under-threads; be explicit.
+        options.intra_op_num_threads = os.cpu_count() or 1
+        self.session = ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
         self.input = self.session.get_inputs()[0]
         self.in_h, self.in_w = self.input.shape[2], self.input.shape[3]
 
