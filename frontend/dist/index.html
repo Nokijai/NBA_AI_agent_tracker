@@ -3,142 +3,116 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Team36 NBA tactical analysis agent" />
-    <title>CourtVision AI · Team36</title>
+    <meta name="description" content="Team36 CourtVision: one Mavericks possession, tracked and told frame by frame" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <title>CourtVision · Team36</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;800&family=Barlow:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main>
-      <nav>
-        <span class="brand">COURTVISION <strong>AI</strong></span>
-        <span class="team">NBA × AWS · TEAM36</span>
-      </nav>
+    <header class="bar">
+      <span class="brand">COURT<b>VISION</b></span>
+      <span class="game"><i class="dot hou"></i>HOU 44 <span class="sep">/</span> <i class="dot dal"></i>DAL 40 <span class="sep">·</span> Q2 5:13</span>
+      <button id="sound" class="sound" aria-pressed="false" aria-label="Turn sound on">SOUND OFF</button>
+    </header>
 
-      <section class="hero">
-        <div>
-          <p class="eyebrow">AI TACTICAL STORYTELLER</p>
-          <h1>Turn a possession into a story anyone can understand.</h1>
-          <p class="intro">
-            Upload one possession clip. CourtVision estimates player tracks,
-            then builds a narrated story from the video and any official game data you provide.
-          </p>
+    <main>
+      <section class="theater" aria-label="Possession film">
+        <div class="stage" id="stage">
+          <div class="picture">
+          <div class="cam" id="cam">
+            <video id="film" src="media/double.mp4" playsinline muted preload="auto"></video>
+          </div>
+          <canvas id="hud" aria-hidden="true"></canvas>
+          <div class="letterbox top" aria-hidden="true"></div>
+          <div class="letterbox bottom" aria-hidden="true"></div>
+          <div class="flash" id="flash" aria-hidden="true"></div>
+
+          <div class="readout" aria-hidden="true">
+            <span class="rec"></span><span id="readout-state">TRACKING</span>
+            <span id="readout-frame">F 000</span>
+            <span id="readout-count">0 ON COURT</span>
+          </div>
+          <div class="slowmo" id="slowmo" aria-hidden="true">SLOW</div>
+          <button class="cover" id="cover">
+            <span class="cover-kicker">TEAM36 · HOUSTON AT DALLAS · 2ND QUARTER</span>
+            <span class="cover-title">Beat the<br />clock.</span>
+            <span class="cover-sub">15 seconds on the shot clock. One player to watch.</span>
+            <span class="cover-play"><span class="tri"></span><span id="cover-cta">Play the possession</span></span>
+          </button>
+          </div>
+
+          <div class="third" id="third" aria-live="polite">
+            <span class="third-no" id="third-no">01</span>
+            <div>
+              <h2 id="third-title"></h2>
+              <p id="third-line"></p>
+            </div>
+          </div>
+
+          <div class="final" id="final" hidden>
+            <span class="final-label">SCOREBUG AFTER THE SHOT</span>
+            <span class="final-score"><i class="dot dal"></i>DAL <b>43</b></span>
+            <span class="final-sub">40 → 43 · HOU 44</span>
+          </div>
+
         </div>
 
-        <aside class="court-card" aria-label="Court analysis preview">
-          <div class="court">
-            <span class="player player-a">7</span>
-            <span class="player player-b">11</span>
-            <span class="player player-c">23</span>
-            <span class="shot-line"></span>
+        <div class="transport">
+          <button id="toggle" class="toggle" aria-label="Play">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path id="toggle-icon" d="M4 2l10 6-10 6z" /></svg>
+          </button>
+          <div class="timeline" id="timeline" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="24" aria-valuenow="0">
+            <div class="timeline-fill" id="timeline-fill"></div>
+            <div class="timeline-marks" id="timeline-marks"></div>
           </div>
-          <p class="notice">Illustrative demo only — these values are not calculated from a real possession.</p>
-          <div class="metric-row">
-            <div><span>Shot quality</span><strong>68%</strong></div>
-            <div><span>Gravity</span><strong>0.81</strong></div>
-            <div><span>Pressure</span><strong>High</strong></div>
-          </div>
-        </aside>
+          <span class="clock" id="clock">00.0 / 23.8</span>
+        </div>
       </section>
 
-      <section class="workspace pipeline" aria-labelledby="pipe-title">
-        <header>
-          <div>
-            <p class="eyebrow">VIDEO ANALYSIS</p>
-            <h2 id="pipe-title">Analyze one possession</h2>
-          </div>
-          <span class="status">Video estimates · identity unconfirmed</span>
+      <section class="chapters" aria-labelledby="chapters-title">
+        <header class="section-head">
+          <span class="kicker">THE BREAKDOWN</span>
+          <h2 id="chapters-title">Nine beats, fifteen seconds</h2>
         </header>
+        <ol class="chapter-list" id="chapter-list"></ol>
+      </section>
 
-        <div class="upload-grid">
-          <label class="upload-box">
-            <span>01 · POSSESSION VIDEO</span>
-            <strong id="pipe-video-label">Choose an MP4 file</strong>
-            <input id="pipe-video-input" type="file" accept="video/mp4" />
-          </label>
-          <fieldset class="roster">
-            <legend>02 · TEAM AND JERSEY HINTS (OPTIONAL)</legend>
-            <div class="team-row">
-              <input id="team0-abbr" placeholder="HOU" maxlength="4" aria-label="Team 1 abbreviation" />
-              <select id="team0-jersey" aria-label="Team 1 jersey"><option value="light">light jersey</option><option value="dark">dark jersey</option></select>
-              <input id="team0-numbers" placeholder="1, 7, 10, 17, 30" aria-label="Team 1 jersey numbers" />
-            </div>
-            <div class="team-row">
-              <input id="team1-abbr" placeholder="DAL" maxlength="4" aria-label="Team 2 abbreviation" />
-              <select id="team1-jersey" aria-label="Team 2 jersey"><option value="dark">dark jersey</option><option value="light">light jersey</option></select>
-              <input id="team1-numbers" placeholder="00, 3, 13, 32" aria-label="Team 2 jersey numbers" />
-            </div>
-          </fieldset>
+      <section class="method" aria-labelledby="method-title">
+        <header class="section-head">
+          <span class="kicker">HOW IT IS DRAWN</span>
+          <h2 id="method-title">Everything on screen is a video estimate</h2>
+        </header>
+        <div class="method-grid">
+          <article>
+            <span class="stat" id="stat-tracks">—</span>
+            <h3>Player tracks</h3>
+            <p>YOLOv8s person detection with an IoU tracker. The team colour comes from the jersey torso.
+              Referees, bench and crowd are filtered out. Tracks carry no identity.</p>
+          </article>
+          <article>
+            <span class="stat" id="stat-lock">—</span>
+            <h3>Key player lock</h3>
+            <p>#00 is identified from his jersey in the broadcast. The tracker switches IDs as players cross,
+              so five track segments were stitched by hand. When the lock drops, the HUD says so.</p>
+          </article>
+          <article>
+            <span class="stat">1×–2.3×</span>
+            <h3>Virtual camera</h3>
+            <p>Zoom and pan are a scripted camera over the original broadcast frame. The shot arc is drawn, not tracked.
+              The ball model was too sparse on this clip to show.</p>
+          </article>
         </div>
-        <p class="notice identity-note">
-          Team hints label jersey-colour clusters; number hints narrow OCR matches. Track IDs are
-          video-generated IDs, not NBA player IDs. Names and NBA IDs are estimates matched from a
-          roster. For past-season clips, upload game-specific official data because team rosters
-          and jersey numbers change. Review every identity before treating it as confirmed.
-        </p>
-        <div class="upload-grid">
-          <label class="upload-box">
-            <span>03 · OFFICIAL GAME DATA (OPTIONAL JSON)</span>
-            <strong id="pipe-data-label">Choose possession_data.json</strong>
-            <input id="pipe-data-input" type="file" accept=".json,application/json" />
-          </label>
-          <label class="upload-box draw">
-            <span>04 · DRAW RESULT (LABELLED IN THE VIDEO)</span>
-            <select id="pipe-draw" aria-label="Draw result">
-              <option value="">Not set</option><option>Rockets</option><option>Mavericks</option>
-            </select>
-          </label>
-        </div>
-        <button id="pipe-run" disabled>Run possession pipeline</button>
-
-        <section id="pipe-status" class="result" hidden aria-live="polite">
-          <p class="notice">Job <code id="pipe-job"></code></p>
-          <ol id="pipe-stages" class="stages"></ol>
-          <p id="pipe-message"></p>
-
-          <div id="pipe-court" hidden>
-            <h3>Click court landmarks</h3>
-            <p class="notice">Pick a keyframe, choose a landmark, then click exactly where it is on the floor.
-              Use 4+ landmarks spread over the visible court (lane corners, baseline corner, 3-point corners).
-              A second keyframe later in the clip lets the pipeline measure its own drift.</p>
-            <div id="pipe-thumbs" class="pipe-thumbs"></div>
-            <label class="landmark">Landmark <select id="pipe-landmark"></select></label>
-            <div class="frame-wrap">
-              <img id="pipe-frame" alt="Keyframe for court landmark clicking" />
-              <canvas id="pipe-canvas"></canvas>
-            </div>
-            <ul id="pipe-points" class="points"></ul>
-            <button id="pipe-submit" disabled>Click at least 4 landmarks on one keyframe</button>
-          </div>
-
-          <div id="pipe-story" hidden>
-            <h3 id="story-title">Story</h3>
-            <div class="story-grid">
-              <video id="story-video" controls playsinline crossorigin="anonymous"></video>
-              <aside class="beat-card" aria-live="polite">
-                <p class="eyebrow" id="beat-time">BEAT</p>
-                <h4 id="beat-headline"></h4>
-                <p id="beat-commentary"></p>
-                <p class="beat-stat" id="beat-stat"></p>
-              </aside>
-            </div>
-            <ol id="story-beats" class="beats"></ol>
-            <ul id="story-summary" class="summary"></ul>
-            <p class="notice">AI-generated commentary (AgentCore storyboard agent + Amazon Polly). Every number on screen
-              comes from the official data or is labelled as a video estimate. <a id="story-download" href="#">Download MP4</a></p>
-          </div>
-
-          <details id="pipe-results" hidden>
-            <summary>Tracking review (stages 1–5)</summary>
-            <video id="pipe-video" controls playsinline></video>
-            <p id="pipe-court-quality" class="notice"></p>
-            <p class="notice">Boxes, teams and numbers are estimates from the video (YOLOv8 + Rekognition + Qwen3-VL),
-              not official tracking data. Unconfirmed numbers show as “?”.</p>
-            <table id="pipe-identities" class="identities"></table>
-          </details>
-        </section>
       </section>
     </main>
+
+    <footer class="foot">
+      <span>COURTVISION · NBA × AWS · TEAM36</span>
+      <span>Broadcast footage, video-estimated overlays. Not official NBA tracking data.</span>
+    </footer>
+
     <script src="./app.js"></script>
-    <script src="./pipeline.js"></script>
   </body>
 </html>

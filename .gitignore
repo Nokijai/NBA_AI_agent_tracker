@@ -19,4 +19,6 @@ outputs/
 .local/
 config/deployment.env
 test-video/
+exam-video/
 services/worker/models/*.onnx
+frontend/dist/media/*.mp4
