@@ -1,6 +1,6 @@
-"""Stage 9: storyboard. The AgentCore storyboard agent turns facts into 3-6 timed beats.
+"""Stage 9: storyboard. The AgentCore storyboard agent turns facts into continuous tactical beats (one per 2-4 s).
 
-The agent sees structured facts only (events, metrics, identities, official data). A validator
+The agent sees structured on-court facts only (events, metrics, identities; no official stats). A validator
 then rejects any beat that cites a number that is not in those facts, names a player that is not
 tracked, or breaks timing; the agent gets one retry with the errors, then offending lines are dropped.
 """
@@ -13,25 +13,28 @@ from pathlib import Path
 HARNESS_ARN = os.environ.get("STORYBOARD_HARNESS_ARN", "")
 MODEL = os.environ.get("STORYBOARD_MODEL_ID", "global.anthropic.claude-sonnet-4-6")
 OVERLAYS = ["name_tags", "ball_ring", "pressure_links", "spacing_hull", "paint_count", "shot_card", "minimap"]
-SYSTEM = ("You are an NBA broadcast tactical storyteller. You explain one possession to fans using ONLY the facts "
-          "you are given. You never invent statistics, names, outcomes or context.")
+SYSTEM = ("You are an NBA tactical analyst calling one possession live, like a coach on the broadcast. You describe "
+          "what players do on the court: movement, spacing, screens, cuts, help defense, ball movement. You use ONLY the "
+          "facts you are given and never invent statistics, names, outcomes or context.")
 INSTRUCTIONS = """FACTS (JSON) for one possession clip of {duration:.1f} s:
 {facts}
 
-Write a storyboard of 3-6 beats that explains the tactical story of this possession (why the defense moved,
-who created the advantage, how it ended). Rules:
-- Beats are in time order, do not overlap, each 2-8 s long, inside 0..{duration:.1f} s, aligned to the events.
-- Every number you write (in headline, commentary, stat or summary) must appear in FACTS exactly, or be a
-  jersey number. Round nothing. Say "about" never. If a number is a video estimate (source not official),
-  say "estimated" in the stat label.
-- Never write a bare number without what it measures. Refer to players by name only if FACTS gives a name; otherwise as team + number, e.g. "Houston's #10".
-- At most 2 data points per beat. Commentary is spoken in the beat's window: at most 2.4 words per second
-  of beat (a 4 s beat gets <= 9 words), plain English, present tense.
+Call this possession as continuous tactical play-by-play: one short line every 2-4 s, from the start of the clip to
+the end, describing what the players are doing on the court and why it matters (who handles the ball, screens and
+who sets them, cuts, drives, how the defense rotates or helps, spacing, open shooters, how the play ends). Rules:
+- Beats are in time order, back to back with no gaps, each 2-4 s long, inside 0..{duration:.1f} s, aligned to the events.
+  Use about {beats} beats.
+- No statistics: no percentages, season or game numbers, scores or records. The only numbers you may write are
+  jersey numbers and values in FACTS (e.g. an estimated shot distance); write "estimated" next to video estimates.
+- Refer to players by name only if FACTS gives a name; otherwise as team + number, e.g. "Houston's #10".
+- Commentary is spoken in the beat's window: at most 2.4 words per second of beat (a 3 s beat gets <= 7 words),
+  plain English, present tense, energetic but precise. Do not repeat the previous line.
+- headline: <= 5 words naming the tactical action (e.g. "High pick-and-roll"), or "" when nothing new happens.
 - overlays: choose from {overlays}. focus: player labels exactly as in FACTS (e.g. "HOU#10").
 Reply with JSON only:
-{{"title": "<= 8 words", "beats": [{{"start": s, "end": s, "headline": "<= 7 words", "commentary": "...",
- "focus": ["HOU#10"], "overlays": ["name_tags"], "stat": {{"label": "...", "value": "...", "source": "official|estimated"}} or null}}],
- "summary": ["<= 12 words", "...", "..."]}}"""
+{{"title": "<= 8 words", "beats": [{{"start": s, "end": s, "headline": "...", "commentary": "...",
+ "focus": ["HOU#10"], "overlays": ["name_tags"]}}],
+ "summary": ["<= 12 words on the tactics", "...", "..."]}}"""
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
@@ -62,10 +65,6 @@ def facts(run_dir: Path) -> dict:
             players.setdefault(label, {"label": label, "team": v["team"], "number": v["number"],
                                        "name": v.get("name") if v.get("confirmed") else None,
                                        "source": "human-confirmed identity" if v.get("confirmed") else "estimated video jersey OCR"})
-    for p in possession.get("players_on_video", []):
-        label = f"{p['team']}#{p['number']}"
-        if label in players and players[label]["source"] == "human-confirmed identity" and p.get("stats"):
-            players[label]["official_stats"] = p["stats"]
     return {
         "clip": {"duration_s": round(meta["duration"], 1), "period": events.get("period"),
                  "game_clock_start_s": possession.get("clock_range_s", [None])[0] if possession.get("clock_range_s") else None,
@@ -77,8 +76,6 @@ def facts(run_dir: Path) -> dict:
         "score_changes": [{k: c[k] for k in ("t", "points", "team")} for c in events.get("score_changes", [])],
         "video_metrics": {"source": "estimated from video tracking", "summary": metrics.get("summary"),
                           "key_moments": metrics.get("key_moments")},
-        "official": {k: possession.get(k) for k in ("source", "game", "actions_in_clip", "team_stats", "raw_excerpt")
-                     if possession.get(k)},
     }
 
 
@@ -99,6 +96,10 @@ def numbers_in(obj) -> set[float]:
     return found
 
 
+def max_beats(duration: float) -> int:
+    return max(6, int(duration / 2) + 1)
+
+
 def validate(board: dict, fact: dict) -> list[str]:
     """Problems that make a storyboard unusable or unfaithful; empty list = OK."""
     errors, allowed = [], numbers_in(fact)
@@ -106,8 +107,8 @@ def validate(board: dict, fact: dict) -> list[str]:
     allowed |= {float(p["number"]) for p in fact["players"]}
     duration = fact["clip"]["duration_s"]
     beats = board.get("beats")
-    if not isinstance(beats, list) or not 3 <= len(beats) <= 6:
-        return ["need 3-6 beats"]
+    if not isinstance(beats, list) or not 3 <= len(beats) <= max_beats(duration):
+        return [f"need 3-{max_beats(duration)} beats"]
     prev_end = 0.0
     for i, b in enumerate(beats):
         try:
@@ -185,7 +186,7 @@ def scrub(board: dict, fact: dict) -> dict:
 def run(run_dir: Path, agent=ask_agent) -> dict:
     fact = facts(run_dir)
     prompt = INSTRUCTIONS.format(duration=fact["clip"]["duration_s"], facts=json.dumps(fact, ensure_ascii=False),
-                                 overlays=", ".join(OVERLAYS))
+                                 overlays=", ".join(OVERLAYS), beats=max(3, round(fact["clip"]["duration_s"] / 3)))
     messages = [{"role": "user", "content": [{"text": prompt}]}]
     text, engine = agent(messages)
     try:
