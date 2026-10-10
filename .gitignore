@@ -18,3 +18,5 @@ __pycache__/
 outputs/
 .local/
 config/deployment.env
+test-video/
+services/worker/models/*.onnx

@@ -1,0 +1,5 @@
+boto3
+numpy
+onnxruntime
+opencv-python-headless
+scipy
