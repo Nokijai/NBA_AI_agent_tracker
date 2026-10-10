@@ -1,38 +1,34 @@
 {
-  "schemaVersion": "1.0",
-  "jobId": "1f62f2fa-4cf6-427f-aadc-1e5a9cfcf2e5",
+  "schema_version": "1.0",
+  "job_id": "local-demo",
   "status": "completed",
-  "video": {
-    "durationSeconds": 24,
-    "fps": 30,
-    "sourceFile": null
-  },
+  "is_demo": true,
   "events": [
     {
-      "timeSeconds": 8.2,
-      "type": "DEMO_PLACEHOLDER",
-      "playerId": null,
-      "description": "MOCK ONLY — not an observed basketball event",
-      "evidence": [
-        {
-          "source": "agent_inference",
-          "detail": "Fabricated fixture for UI integration only; never label official.",
-          "confidence": null
-        }
-      ]
+      "timestamp_seconds": 2.4,
+      "event_type": "demo_marker",
+      "source": "manual",
+      "confidence": null,
+      "player_id": null,
+      "description": "Illustrative timeline marker; not based on NBA footage."
+    }
+  ],
+  "overlays": [
+    {
+      "start_time": 2.4,
+      "end_time": 4,
+      "type": "demo_label",
+      "label": "DEMO ONLY: sample overlay",
+      "player_id": null,
+      "confidence": null
     }
   ],
   "commentary": [
     {
-      "startSeconds": 8.2,
-      "endSeconds": 10.5,
-      "text": "LOCAL MOCK ONLY: Real tactical output requires video evidence and official metric alignment.",
-      "source": "agent_inference"
+      "timestamp_seconds": 2.4,
+      "text": "Placeholder commentary for UI development; not a factual basketball claim.",
+      "source": "manual"
     }
   ],
-  "assets": {
-    "inputVideo": null,
-    "renderedVideo": null,
-    "trackingJson": null
-  }
+  "output_video_url": null
 }

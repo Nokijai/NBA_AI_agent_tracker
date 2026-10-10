@@ -11,14 +11,14 @@ class ContractTest(unittest.TestCase):
         fixture = json.loads((ROOT / "fixtures/mock-analysis.json").read_text())
         for key in schema["required"]:
             self.assertIn(key, fixture)
-        self.assertEqual(fixture["schemaVersion"], schema["properties"]["schemaVersion"]["const"])
+        self.assertEqual(fixture["schema_version"], schema["properties"]["schema_version"]["const"])
 
     def test_mock_has_no_official_claims(self):
         fixture = json.loads((ROOT / "fixtures/mock-analysis.json").read_text())
-        self.assertIsNone(fixture["assets"]["renderedVideo"])
+        self.assertTrue(fixture["is_demo"])
+        self.assertIsNone(fixture["output_video_url"])
         for event in fixture["events"]:
-            self.assertIn("MOCK", event["description"])
-            self.assertTrue(all(e["source"] != "official" for e in event["evidence"]))
+            self.assertNotEqual(event["source"], "official")
 
 if __name__ == "__main__":
     unittest.main()

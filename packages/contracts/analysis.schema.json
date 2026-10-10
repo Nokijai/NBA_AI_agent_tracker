@@ -1,118 +1,133 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "CourtVision AI Analysis Result v1 (proposed)",
+  "title": "CourtVision possession analysis result",
   "type": "object",
-  "additionalProperties": false,
   "required": [
-    "schemaVersion",
-    "jobId",
+    "schema_version",
+    "job_id",
     "status",
-    "video",
     "events",
-    "commentary",
-    "assets"
+    "overlays",
+    "commentary"
   ],
   "properties": {
-    "schemaVersion": {
+    "schema_version": {
+      "type": "string",
       "const": "1.0"
     },
-    "jobId": {
-      "type": "string",
-      "format": "uuid"
+    "job_id": {
+      "type": "string"
     },
     "status": {
+      "type": "string",
       "enum": [
         "queued",
-        "running",
+        "processing",
         "completed",
         "failed"
       ]
     },
-    "video": {
-      "type": "object",
-      "required": [
-        "durationSeconds",
-        "fps"
-      ],
-      "properties": {
-        "durationSeconds": {
-          "type": "number",
-          "minimum": 0
-        },
-        "fps": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "sourceFile": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "additionalProperties": false
+    "is_demo": {
+      "type": "boolean",
+      "default": false
     },
     "events": {
       "type": "array",
       "items": {
         "type": "object",
         "required": [
-          "timeSeconds",
-          "type",
-          "evidence"
+          "timestamp_seconds",
+          "event_type",
+          "source"
         ],
         "properties": {
-          "timeSeconds": {
+          "timestamp_seconds": {
             "type": "number",
             "minimum": 0
           },
-          "type": {
+          "event_type": {
             "type": "string"
           },
-          "playerId": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "official",
+              "estimated",
+              "inferred",
+              "manual"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "player_id": {
             "type": [
               "string",
               "null"
             ]
           },
           "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overlays": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start_time",
+          "end_time",
+          "type",
+          "label"
+        ],
+        "properties": {
+          "start_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "player_id": {
             "type": [
               "string",
               "null"
             ]
           },
-          "evidence": {
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "bounding_box": {
             "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
             "items": {
-              "type": "object",
-              "required": [
-                "source"
-              ],
-              "properties": {
-                "source": {
-                  "enum": [
-                    "official",
-                    "vision_estimate",
-                    "agent_inference"
-                  ]
-                },
-                "detail": {
-                  "type": "string"
-                },
-                "confidence": {
-                  "type": [
-                    "number",
-                    "null"
-                  ],
-                  "minimum": 0,
-                  "maximum": 1
-                }
-              },
-              "additionalProperties": false
-            }
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "description": "Normalized [x, y, width, height] relative to frame; omit if unknown."
           }
-        },
-        "additionalProperties": false
+        }
       }
     },
     "commentary": {
@@ -120,17 +135,12 @@
       "items": {
         "type": "object",
         "required": [
-          "startSeconds",
-          "endSeconds",
+          "timestamp_seconds",
           "text",
           "source"
         ],
         "properties": {
-          "startSeconds": {
-            "type": "number",
-            "minimum": 0
-          },
-          "endSeconds": {
+          "timestamp_seconds": {
             "type": "number",
             "minimum": 0
           },
@@ -138,43 +148,23 @@
             "type": "string"
           },
           "source": {
+            "type": "string",
             "enum": [
               "official",
-              "vision_estimate",
-              "agent_inference"
+              "estimated",
+              "inferred",
+              "manual"
             ]
           }
-        },
-        "additionalProperties": false
+        }
       }
     },
-    "assets": {
-      "type": "object",
-      "required": [
-        "inputVideo",
-        "renderedVideo"
-      ],
-      "properties": {
-        "inputVideo": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "renderedVideo": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "trackingJson": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "additionalProperties": false
+    "output_video_url": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
-  }
+  },
+  "additionalProperties": true
 }

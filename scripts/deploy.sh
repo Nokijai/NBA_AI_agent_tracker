@@ -8,7 +8,7 @@ export AWS_PROFILE AWS_REGION AWS_DEFAULT_REGION="$AWS_REGION" AWS_PAGER=""
 MODE=deploy; SKIP_VERIFY=false
 for arg in "$@"; do
   case "$arg" in
-    --dry-run) MODE=dry-run ;;
+    --dry-run|--synth-only) MODE=dry-run ;;
     --skip-verify) SKIP_VERIFY=true ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac

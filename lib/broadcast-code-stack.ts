@@ -145,14 +145,14 @@ export class BroadcastCodeStack extends cdk.Stack {
       })),
     });
 
+    new cdk.CfnOutput(this, "CloudFrontDistributionId", {
+      value: distribution.distributionId,
+      description: "CloudFront distribution identifier for cache invalidation",
+    });
+
     new cdk.CfnOutput(this, "CloudFrontUrl", {
       value: `https://${distribution.distributionDomainName}`,
       description: "Public hackathon web application URL",
-    });
-
-    new cdk.CfnOutput(this, "CloudFrontDistributionId", {
-      value: distribution.distributionId,
-      description: "CloudFront distribution for cache invalidation",
     });
 
     new cdk.CfnOutput(this, "SiteBucketName", {

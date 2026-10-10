@@ -16,3 +16,5 @@ __pycache__/
 __pycache__/
 *.pyc
 outputs/
+.local/
+config/deployment.env

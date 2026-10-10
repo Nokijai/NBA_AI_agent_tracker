@@ -7,15 +7,15 @@ import uuid
 import boto3
 
 
-REGION = "us-east-1"
-HARNESS_ARN = os.environ.get("AGENTCORE_HARNESS_ARN") or (
-    "arn:aws:bedrock-agentcore:us-east-1:596097407252:"
-    "harness/team36_nba_tactical_agent-Ez6GEagiuB"
-)
+REGION = os.environ.get("AWS_REGION", "us-east-1")
+PROFILE = os.environ.get("AWS_PROFILE", "nba")
+HARNESS_ARN = os.environ.get("AGENTCORE_HARNESS_ARN")
 
 
 def main() -> None:
-    session = boto3.Session(profile_name="nba", region_name=REGION)
+    if not HARNESS_ARN:
+        raise SystemExit("Set AGENTCORE_HARNESS_ARN from the current CDK AgentHarnessArn output.")
+    session = boto3.Session(profile_name=PROFILE, region_name=REGION)
     client = session.client("bedrock-agentcore")
     response = client.invoke_harness(
         harnessArn=HARNESS_ARN,
