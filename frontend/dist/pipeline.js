@@ -1,5 +1,5 @@
-// Vision pipeline (stages 1-5): upload -> progress -> click court landmarks -> review video.
-// Reuses postJson/uploadFile from app.js. Everything shown here is a video-derived estimate.
+// Vision pipeline: upload -> progress -> click court landmarks -> review the generated story.
+// Uses shared window.postJson/window.uploadFile helpers from app.js.
 (() => {
   const $ = (id) => document.getElementById(id);
   const STAGES = ["normalize", "segments", "track", "await_court_points", "court", "identify", "review_render",
@@ -146,8 +146,8 @@
   });
 
   // ---------- results ----------
-  const showResults = async (job) => {
-    if (!$("pipe-results").hidden) return;
+  const showResults = async (job, refresh = false) => {
+    if (!$("pipe-results").hidden && !refresh) return;
     $("pipe-results").hidden = false;
     $("pipe-video").src = `${job.reviewVideoUrl}?t=${encodeURIComponent(job.updatedAt || "")}`;
     try {
@@ -156,10 +156,10 @@
         .sort((a, b) => b.frames - a.frames).slice(0, 30);
       const table = $("pipe-identities");
       table.replaceChildren(el("tr", {}, ""));
-      table.firstChild.append(...["Track", "Role", "Team", "#", "Name", "Confidence", "Frames"].map((h) => el("th", {}, h)));
+      table.firstChild.append(...["Track ID", "Role", "Team", "#", "Matched name", "NBA player ID", "Confidence", "Frames"].map((h) => el("th", {}, h)));
       for (const t of rows) {
         const tr = el("tr");
-        tr.append(...[t.track_id, t.role, t.team || "—", t.number || "?", t.name || "—", t.confidence ?? "—", t.frames].map((v) => el("td", {}, String(v))));
+        tr.append(...[t.track_id, t.role, t.team || "—", t.number || "?", t.name || "—", t.player_id || "—", t.confidence ?? "—", t.frames].map((v) => el("td", {}, String(v))));
         table.append(tr);
       }
       const drift = hom.validation.map((v) => `frame ${v.from_f}→${v.to_f}: ${v.mean_error_ft} ft`).join(" · ");
@@ -209,7 +209,7 @@
       state.job = job;
       renderStages(job);
       if (job.state === "waiting" && job.stage === "await_court_points") showCourtTool(job);
-      if (job.reviewVideoUrl) showResults(job);
+      if (job.reviewVideoUrl) showResults(job, job.state === "completed");
       if (job.state === "completed") return showStory(job);
       if (job.state === "failed") return;
     } catch (error) {
@@ -242,10 +242,10 @@
       const jobId = crypto.randomUUID();
       $("pipe-message").textContent = "Uploading video…";
       $("pipe-status").hidden = false;
-      const videoKey = await uploadFile(jobId, "video", $("pipe-video-input").files[0]);
+      const videoKey = await window.uploadFile(jobId, "video", $("pipe-video-input").files[0]);
       const dataFile = $("pipe-data-input").files[0];
-      const dataKey = dataFile ? await uploadFile(jobId, "data", dataFile) : undefined;
-      await postJson("/api/jobs", { jobId, videoKey, dataKey, roster: roster(), drawTeam: $("pipe-draw").value || undefined });
+      const dataKey = dataFile ? await window.uploadFile(jobId, "data", dataFile) : undefined;
+      await window.postJson("/api/jobs", { jobId, videoKey, dataKey, roster: roster(), drawTeam: $("pipe-draw").value || undefined });
       open(jobId);
     } catch (error) {
       $("pipe-message").textContent = error.message;

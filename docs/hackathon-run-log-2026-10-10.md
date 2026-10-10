@@ -93,3 +93,14 @@ This log records commands, observed results, blockers, and the next corrective a
 - Opened PR #5 from `codex/merge-stages-6-12`. GitHub reports it mergeable and the `Offline code checks` workflow passed. The workflow installs worker requirements and runs Python `unittest`; the local pytest command had failed only because pytest is not installed here.
 - **Analysis:** GitHub access is currently healthy through the existing authenticated CLI. No credential reset or token change is warranted. The integration is ready for code review, but CI does not replace an AWS end-to-end run.
 - **Next action:** Review PR #5's new event, data, metrics, storyboard, voice, and publish stages; only then deploy and run an authorized sample through the full pipeline.
+
+## Step 12 — Deploy merged stages 6–12 to Team36 AWS (about 14:20–14:28)
+
+- Confirmed local `main` was clean at merge commit `1795642` (PR #5). Read-only preflight passed for account `342118740427`, `NBAHackathonParticipantRole`, and `us-east-1`; `CDKToolkit` was `CREATE_COMPLETE` and the application stack was `UPDATE_COMPLETE` before deployment.
+- `npm ci`, TypeScript build, and API handler bytecode compilation passed. npm reported one high-severity dependency advisory; it was not automatically changed during deployment.
+- CDK diff contained in-place updates to the vision worker Lambda image, API Lambda package, and CloudFront cache behaviors; it showed no resource additions or deletions. The worker image built successfully with the local ONNX model and was pushed to the Team36 ECR asset repository.
+- CloudFormation finished `UPDATE_COMPLETE` at `2026-10-10T06:22:32Z`. Site files (`index.html`, `pipeline.js`, `styles.css`) were synced to the dedicated site bucket. CloudFront invalidation `I7T6MGHG3QTTOMGFJ48MZGE1PN` reached `Completed`; distribution `E5FA8NF2H39IH` reports `Deployed`.
+- Public verification passed for the homepage and `/api/health` (`status: ok`). Synthesized CloudFront routes retain only the specific review/output artifact patterns; there is no broad `runs/*` route.
+- Found that `scripts/deploy.sh` uses `mapfile`, which is unavailable in the host's macOS Bash 3.2. To avoid a post-deploy script failure, performed the same bounded site-bucket sync, invalidation, and verification commands directly. The temporary script edit was reverted; no deploy-script edit was retained. The deployment script portability issue remains for a follow-up fix.
+- **Analysis:** The merged source and web/API health are deployed and verified. Health checks do not establish AgentCore storyboard invocation, Polly synthesis, a full Step Functions run, final MP4 generation, or player playback. No new video job was started, and no official footage was uploaded.
+- **Next action:** Fix the Bash 3.2 portability issue in a follow-up PR; then run one approved training clip with provenance-backed official data and inspect the complete output and artifact access rules end to end.

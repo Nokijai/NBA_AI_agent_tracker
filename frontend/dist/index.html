@@ -19,8 +19,8 @@
           <p class="eyebrow">AI TACTICAL STORYTELLER</p>
           <h1>Turn a possession into a story anyone can understand.</h1>
           <p class="intro">
-            Upload NBA footage and deep-court data. The agent will explain the
-            spacing, pressure and decisions behind the play.
+            Upload one possession clip. CourtVision estimates player tracks,
+            then builds a narrated story from the video and any official game data you provide.
           </p>
         </div>
 
@@ -31,7 +31,7 @@
             <span class="player player-c">23</span>
             <span class="shot-line"></span>
           </div>
-          <p class="notice">Illustration only — not an analysed play.</p>
+          <p class="notice">Illustrative demo only — these values are not calculated from a real possession.</p>
           <div class="metric-row">
             <div><span>Shot quality</span><strong>68%</strong></div>
             <div><span>Gravity</span><strong>0.81</strong></div>
@@ -40,43 +40,13 @@
         </aside>
       </section>
 
-      <section class="workspace">
-        <header>
-          <div>
-            <p class="eyebrow">ANALYSIS WORKSPACE</p>
-            <h2>Start with one possession</h2>
-          </div>
-          <span class="status">Infrastructure skeleton</span>
-        </header>
-
-        <div class="upload-grid">
-          <label class="upload-box">
-            <span>01 · GAME VIDEO</span>
-            <strong id="video-label">Choose an MP4 file</strong>
-            <input id="video" type="file" accept="video/mp4" />
-          </label>
-          <label class="upload-box">
-            <span>02 · DEEP-COURT DATA</span>
-            <strong id="data-label">Choose a JSON or CSV file</strong>
-            <input id="data" type="file" accept=".json,.csv" />
-          </label>
-        </div>
-
-        <button id="analyse" disabled>Select both files to analyze</button>
-        <p class="notice" id="notice">
-          Selected files upload to Team36's private AWS bucket. This first pass
-          analyzes the deep-court data; video frame analysis is still in progress.
-        </p>
-        <section class="result" id="result" hidden aria-live="polite"></section>
-      </section>
-
       <section class="workspace pipeline" aria-labelledby="pipe-title">
         <header>
           <div>
-            <p class="eyebrow">POSSESSION STORY PIPELINE</p>
-            <h2 id="pipe-title">From one possession clip to a narrated tactical story</h2>
+            <p class="eyebrow">VIDEO ANALYSIS</p>
+            <h2 id="pipe-title">Analyze one possession</h2>
           </div>
-          <span class="status">Video-derived estimates</span>
+          <span class="status">Video estimates · identity unconfirmed</span>
         </header>
 
         <div class="upload-grid">
@@ -86,7 +56,7 @@
             <input id="pipe-video-input" type="file" accept="video/mp4" />
           </label>
           <fieldset class="roster">
-            <legend>02 · ON-COURT ROSTER (OPTIONAL, FROM OFFICIAL DATA)</legend>
+            <legend>02 · TEAM AND JERSEY HINTS (OPTIONAL)</legend>
             <div class="team-row">
               <input id="team0-abbr" placeholder="HOU" maxlength="4" aria-label="Team 1 abbreviation" />
               <select id="team0-jersey" aria-label="Team 1 jersey"><option value="light">light jersey</option><option value="dark">dark jersey</option></select>
@@ -99,9 +69,15 @@
             </div>
           </fieldset>
         </div>
+        <p class="notice identity-note">
+          Team hints label jersey-colour clusters; number hints narrow OCR matches. Track IDs are
+          video-generated IDs, not NBA player IDs. Names and NBA IDs are estimates matched from a
+          roster. For past-season clips, upload game-specific official data because team rosters
+          and jersey numbers change. Review every identity before treating it as confirmed.
+        </p>
         <div class="upload-grid">
           <label class="upload-box">
-            <span>03 · OFFICIAL DEEP-COURT DATA (OPTIONAL JSON)</span>
+            <span>03 · OFFICIAL GAME DATA (OPTIONAL JSON)</span>
             <strong id="pipe-data-label">Choose possession_data.json</strong>
             <input id="pipe-data-input" type="file" accept=".json,application/json" />
           </label>
