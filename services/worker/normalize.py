@@ -27,8 +27,9 @@ def run(video: Path, run_dir: Path, draw_team: str | None = None) -> dict:
     target = run_dir / "normalized.mp4"
     # Keep source resolution (capped at 1080p): jersey OCR needs the pixels.
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vf", f"fps={FPS},scale=-2:'min(1080,ih)'",
-         "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", str(target)],
+        ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", "0:v:0", "-map", "0:a:0?",
+         "-vf", f"fps={FPS},scale=-2:'min(1080,ih)'", "-c:v", "libx264", "-preset", "veryfast",
+         "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", str(target)],
         check=True)
     work = probe(target)
     meta = {"source": source, "fps": FPS, "width": work["width"], "height": work["height"],

@@ -21,6 +21,40 @@ FALLBACK = [(230, 120, 30), (40, 120, 220)]
 font = lambda size: ImageFont.load_default(size=size)
 
 
+def has_audio(path: Path) -> bool:
+    result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                             "stream=index", "-of", "csv=p=0", str(path)], check=True,
+                            capture_output=True, text=True)
+    return bool(result.stdout.strip())
+
+
+def mux_result(raw: Path, normalized: Path, voice: Path, final: Path, duration: float) -> None:
+    """Keep broadcast sound below generated commentary when source audio exists."""
+    source_audio, narration = has_audio(normalized), voice.exists()
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(raw)]
+    if source_audio:
+        cmd += ["-i", str(normalized)]
+    if narration:
+        cmd += ["-i", str(voice)]
+    cmd += ["-map", "0:v:0"]
+    if source_audio or narration:
+        filters = []
+        if source_audio:
+            filters.append(f"[1:a:0]volume={'0.28' if narration else '1'},apad,atrim=0:{duration:.3f}[bed]")
+        if narration:
+            idx = 2 if source_audio else 1
+            filters.append(f"[{idx}:a:0]apad,atrim=0:{duration:.3f}[voice]")
+        if source_audio and narration:
+            filters.append("[bed][voice]amix=inputs=2:duration=longest:normalize=0[out]")
+            audio_map = "[out]"
+        else:
+            audio_map = "[bed]" if source_audio else "[voice]"
+        cmd += ["-filter_complex", ";".join(filters), "-map", audio_map, "-c:a", "aac", "-b:a", "160k"]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart", str(final)]
+    subprocess.run(cmd, check=True)
+
+
 def team_color(team: str | None, teams: list[str]) -> tuple:
     if team in TEAM_COLORS:
         return TEAM_COLORS[team]
@@ -156,11 +190,11 @@ def draw_ui(frame: np.ndarray, scene: Scene, f: int, t: float) -> np.ndarray:
         if not lab or not (lab in focus or "name_tags" in overlays):
             continue
         v = scene.ident[str(tid)]
-        text = f"#{v['number']} {v['name'].split()[-1].upper()}" if v.get("name") else f"{v['team']} #{v['number']}"
+        text = f"#{v['number']} {v['name'].split()[-1].upper()}" if v.get("name") and v.get("confirmed") else f"{v['team']} #{v['number']}?"
         pill(d, ((x1 + x2) / 2, y1 - 6), text, team_color(v["team"], scene.teams), 24 if lab in focus else 18)
     # persistent labels (rules: AI commentary + draw tag)
     draw_team = scene.meta.get("draw_team")
-    badge = "COURTVISION  ·  AI-generated commentary" + (f"  ·  Draw: {draw_team}" if draw_team else "")
+    badge = "COURTVISION  ·  AI-generated commentary · video estimates" + (f"  ·  Draw: {draw_team}" if draw_team else "")
     d.rounded_rectangle([24, 22, 40 + d.textlength(badge, font=font(20)), 56], radius=8, fill=(10, 12, 18, 200))
     d.text((32, 28), badge, font=font(20), fill=(255, 200, 120))
     ui.alpha_composite(minimap(scene, f, focus), (W - 94 * 4 - 40, 22))
@@ -238,12 +272,7 @@ def run(run_dir: Path) -> dict:
         if not (run_dir / "poster.jpg").exists():
             cv2.imwrite(str(run_dir / "poster.jpg"), card)
     writer.release()
-    voice = run_dir / "voice.mp3"
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(raw)]
-    if voice.exists():
-        cmd += ["-i", str(voice), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "160k"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-            str(run_dir / "final.mp4")]
-    subprocess.run(cmd, check=True)
+    mux_result(raw, run_dir / "normalized.mp4", run_dir / "voice.mp3", run_dir / "final.mp4",
+               scene.meta["duration"] + END_CARD_S)
     raw.unlink()
     return {"final": "final.mp4", "poster": "poster.jpg", "end_card_s": END_CARD_S}

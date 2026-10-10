@@ -35,12 +35,14 @@ for key in ('SiteBucketName','CloudFrontDistributionId','CloudFrontUrl'):
     if not s.get(key): raise SystemExit('CDK output missing: '+key)
     print(s[key])
 PY
-mapfile -t out < .deploy/outputs.txt
+site_bucket="$(sed -n '1p' .deploy/outputs.txt)"
+distribution_id="$(sed -n '2p' .deploy/outputs.txt)"
+cloudfront_url="$(sed -n '3p' .deploy/outputs.txt)"
 test -f frontend/dist/index.html || { echo "Missing frontend/dist/index.html" >&2; exit 1; }
-aws s3 sync frontend/dist "s3://${out[0]}/" --delete --profile "$AWS_PROFILE" --region "$AWS_REGION"
-aws cloudfront create-invalidation --distribution-id "${out[1]}" --paths '/*' \
+aws s3 sync frontend/dist "s3://${site_bucket}/" --delete --profile "$AWS_PROFILE" --region "$AWS_REGION"
+aws cloudfront create-invalidation --distribution-id "$distribution_id" --paths '/*' \
   --profile "$AWS_PROFILE" --region "$AWS_REGION" >/dev/null
-echo "CloudFront URL: ${out[2]}"
+echo "CloudFront URL: $cloudfront_url"
 if [ "$SKIP_VERIFY" = false ]; then
   bash scripts/verify-deployment.sh
 else

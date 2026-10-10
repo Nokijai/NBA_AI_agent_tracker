@@ -1,5 +1,9 @@
 # CourtVision architecture — competition implementation plan (2026-10-10)
 
+> Historical planning snapshot. The current deployment includes Step Functions,
+> a video worker, AgentCore storyboard Harness, and final MP4 publication.
+> See `README.md` and `docs/hackathon-run-log-2026-10-10.md` for observed status.
+
 ## What is known vs unknown
 
 **From the provided 2026-09-28 training notes:** private connected GitHub repository, CloudFront URL, deployment via AWS CDK, Agent deployed into the competition-designated AWS agent service, assigned team AWS account, fixed region, and a hard 20:00 code/URL deadline. A preliminary copy of those notes identified the region and agent service imprecisely.
