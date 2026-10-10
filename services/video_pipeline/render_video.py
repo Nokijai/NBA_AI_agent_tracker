@@ -3,6 +3,7 @@ import argparse
 import json
 import shutil
 import subprocess
+import tempfile
 import textwrap
 from pathlib import Path
 
@@ -69,20 +70,74 @@ def _draw(frame, t: float, analysis: dict, cv2):
                     cv2.FONT_HERSHEY_SIMPLEX, scale * 0.72, (0, 210, 250), 2, cv2.LINE_AA)
     if narration:
         panel_h = max(82, int((len(narration) + 1) * 34 * scale))
+        panel_y = title_h + int(120 * scale)
         shade = frame.copy()
-        cv2.rectangle(shade, (0, height - panel_h), (width, height), (8, 8, 16), -1)
+        cv2.rectangle(shade, (0, panel_y), (width, min(height, panel_y + panel_h)), (8, 8, 16), -1)
         frame[:] = cv2.addWeighted(shade, 0.75, frame, 0.25, 0)
         for idx, line in enumerate(narration):
-            cv2.putText(frame, line[:100], (18, height - panel_h + 32 + idx * int(34 * scale)),
+            cv2.putText(frame, line[:100], (18, panel_y + 32 + idx * int(34 * scale)),
                         cv2.FONT_HERSHEY_SIMPLEX, scale * 0.68, (255, 255, 255), 2, cv2.LINE_AA)
     return frame
 
 
+def _render_ffmpeg(video: Path, analysis: dict, output: Path) -> Path:
+    """Render text annotations when OpenCV is unavailable; keep the source audio."""
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("Install OpenCV or ffmpeg to render overlays.")
+    with tempfile.TemporaryDirectory(prefix="courtvision-render-") as temp:
+        root = Path(temp)
+        filters = ["drawbox=x=0:y=0:w=iw:h=62:color=0x0f1423@0.72:t=fill"]
+        font = "/System/Library/Fonts/Supplemental/Arial.ttf"
+        font_arg = f"fontfile={font}:" if Path(font).is_file() else ""
+
+        def label(value: object, name: str, start: float, end: float, y: str,
+                  color: str = "white", size: int = 30, x: int = 20,
+                  boxed: bool = False) -> None:
+            if not 0 <= start < end:
+                return
+            path = root / f"{name}.txt"
+            path.write_text(_safe_text(value), encoding="utf-8")
+            box_args = ":box=1:boxcolor=black@0.6:boxborderw=8" if boxed else ""
+            filters.append(
+                f"drawtext={font_arg}textfile={path}:fontcolor={color}:fontsize={size}:"
+                f"x={x}:y={y}{box_args}:enable='between(t,{start:.3f},{end:.3f})'"
+            )
+
+        label("COURTVISION", "brand", 0, 86400, "18", size=30)
+        if analysis.get("is_demo", False):
+            label("DEMO - NOT OFFICIAL ANALYSIS", "demo", 0, 86400, "20", "yellow", 24,
+                  x=350)
+        for index, item in enumerate(analysis.get("overlays", [])[:100]):
+            try:
+                label(item.get("label", "annotation"), f"overlay-{index}",
+                      float(item["start_time"]), float(item["end_time"]),
+                      str(82 + 43 * (index % 3)), "yellow", 27)
+            except (KeyError, TypeError, ValueError):
+                continue
+        for index, item in enumerate(analysis.get("commentary", [])[:100]):
+            try:
+                at = float(item["timestamp_seconds"])
+                label(item.get("text", ""), f"commentary-{index}", at, at + 3.5,
+                      "220", size=27, boxed=True)
+            except (KeyError, TypeError, ValueError):
+                continue
+        encoders = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True,
+                                  text=True, check=True).stdout
+        if "libx264" in encoders:
+            video_args = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23"]
+        elif "libopenh264" in encoders:
+            video_args = ["-c:v", "libopenh264", "-b:v", "8M"]
+        else:
+            raise RuntimeError("ffmpeg needs an H.264 encoder to render an MP4.")
+        command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
+                   "-vf", ",".join(filters), "-map", "0:v:0", "-map", "0:a?",
+                   *video_args, "-pix_fmt", "yuv420p",
+                   "-c:a", "aac", "-movflags", "+faststart", str(output)]
+        subprocess.run(command, check=True)
+    return output
+
+
 def render(video: Path, analysis_json: Path, output: Path) -> Path:
-    try:
-        import cv2
-    except ImportError as exc:
-        raise RuntimeError("Install opencv-python-headless to render overlays.") from exc
     if not video.is_file() or not analysis_json.is_file():
         raise FileNotFoundError("Video and analysis JSON files are required.")
     if video.resolve() == output.resolve():
@@ -91,6 +146,10 @@ def render(video: Path, analysis_json: Path, output: Path) -> Path:
     if analysis.get("status") != "completed":
         raise ValueError("Only completed analyses can be rendered.")
     output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import cv2
+    except ImportError:
+        return _render_ffmpeg(video, analysis, output)
     silent = output.with_name(output.stem + ".silent.tmp.mp4")
     capture = cv2.VideoCapture(str(video))
     if not capture.isOpened():
