@@ -85,3 +85,11 @@ This log records commands, observed results, blockers, and the next corrective a
 - `npm run build`, `cdk synth BroadcastCodeStack --profile nba --quiet`, `git diff --check`, and Python bytecode compilation of the new stages passed. Targeted pytest could not run because this host's Python has no `pytest` module. The original shared `feat/stages-6-12` branch and live AWS stack have not been changed.
 - **Analysis:** The merge conflict is resolved in a review branch, with the artifact exposure guard preserved and final pipeline outputs reachable. This is not a production deployment; the new stages still need tests and an end-to-end run in the approved team account.
 - **Next action:** Open a PR from the integration branch, inspect CI and code review feedback, then ask before deploying these new stages to the live stack.
+
+## Step 11 — Diagnose GitHub connectivity and verify the integration PR (about 13:55)
+
+- `gh auth status` confirms the existing GitHub account is active with repo scope. Read-only requests to `github.com` and `api.github.com` returned HTTP 200; `gh api rate_limit` reported 4,999 of 5,000 core requests remaining, and `git ls-remote` succeeded.
+- One earlier `gh pr view` call returned a transient `error connecting to api.github.com`; repeating the API and Git checks succeeded. This indicates a temporary API/network failure rather than invalid credentials. The default local sandbox also blocks network calls unless the command is run with elevated network permission.
+- Opened PR #5 from `codex/merge-stages-6-12`. GitHub reports it mergeable and the `Offline code checks` workflow passed. The workflow installs worker requirements and runs Python `unittest`; the local pytest command had failed only because pytest is not installed here.
+- **Analysis:** GitHub access is currently healthy through the existing authenticated CLI. No credential reset or token change is warranted. The integration is ready for code review, but CI does not replace an AWS end-to-end run.
+- **Next action:** Review PR #5's new event, data, metrics, storyboard, voice, and publish stages; only then deploy and run an authorized sample through the full pipeline.
