@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from services.worker.court import court_lines
 from services.worker.segments import iter_frames
+from services.worker.storyboard import trusted_name
 from services.worker.voice import cues
 
 END_CARD_S = 3.0
@@ -198,7 +199,7 @@ def draw_ui(frame: np.ndarray, scene: Scene, f: int, t: float) -> np.ndarray:
         if not lab or not (lab in focus or "name_tags" in overlays):
             continue
         v = scene.ident[str(tid)]
-        text = f"#{v['number']} {v['name'].split()[-1].upper()}" if v.get("name") and v.get("confirmed") else f"{v['team']} #{v['number']}?"
+        text = f"{v['name'].split()[-1].upper()} #{v['number']}" if trusted_name(v) else f"{v['team']} #{v['number']}?"
         pill(d, ((x1 + x2) / 2, y1 - 6), text, team_color(v["team"], scene.teams), 24 if lab in focus else 18)
     # persistent labels (rules: AI commentary + draw tag)
     draw_team = scene.meta.get("draw_team")

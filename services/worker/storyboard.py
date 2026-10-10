@@ -24,9 +24,10 @@ the end, describing what the players are doing on the court and why it matters (
 who sets them, cuts, drives, how the defense rotates or helps, spacing, open shooters, how the play ends). Rules:
 - Beats are in time order, back to back with no gaps, each 2-4 s long, inside 0..{duration:.1f} s, aligned to the events.
   Use about {beats} beats.
-- No statistics: no percentages, season or game numbers, scores or records. The only numbers you may write are
-  jersey numbers and values in FACTS (e.g. an estimated shot distance); write "estimated" next to video estimates.
-- Refer to players by name only if FACTS gives a name; otherwise as team + number, e.g. "Houston's #10".
+- Numbers: only jersey numbers and values in FACTS; write "estimated" next to video estimates. At most two beats may
+  cite one official_season_stats value of the key player (say "this season"), tied to what he does in that beat.
+- Refer to players by call_as (last name + number, e.g. "Christie #00") when FACTS gives one; otherwise as team +
+  number, e.g. "Houston's #10". Only the team in possession runs offensive actions; never credit a defender with them.
 - Commentary is spoken in the beat's window: at most 2.4 words per second of beat (a 3 s beat gets <= 7 words),
   plain English, present tense, energetic but precise. Do not repeat the previous line.
 - headline: <= 5 words naming the tactical action (e.g. "High pick-and-roll"), or "" when nothing new happens.
@@ -52,6 +53,13 @@ def plausible(event: dict, metrics: dict) -> bool:
     return event["actor"].split("#")[0].rstrip("?") == row.get("offense")
 
 
+def trusted_name(v: dict) -> bool:
+    """Human-confirmed, or joined from the official roster on a solid jersey read (Latin script for the broadcast)."""
+    name = v.get("name") or ""
+    return bool(name) and name.isascii() and (v.get("confirmed") or (
+        v.get("name_source") == "official_roster" and (v.get("confidence") or 0) >= 0.9))
+
+
 def facts(run_dir: Path) -> dict:
     meta = json.loads((run_dir / "meta.json").read_text())
     identities = json.loads((run_dir / "identities.json").read_text())["tracks"]
@@ -62,9 +70,15 @@ def facts(run_dir: Path) -> dict:
     for v in identities.values():
         if v.get("role") == "player" and v.get("number"):
             label = f"{v['team']}#{v['number']}"
-            players.setdefault(label, {"label": label, "team": v["team"], "number": v["number"],
-                                       "name": v.get("name") if v.get("confirmed") else None,
-                                       "source": "human-confirmed identity" if v.get("confirmed") else "estimated video jersey OCR"})
+            p = players.setdefault(label, {"label": label, "team": v["team"], "number": v["number"], "name": None,
+                                           "source": "estimated video jersey OCR"})
+            if trusted_name(v):
+                p.update(name=v["name"], call_as=f"{v['name'].split()[-1]} #{v['number']}",
+                         source="human-confirmed identity" if v.get("confirmed") else "official roster by jersey number")
+    for p in possession.get("players_on_video", []):  # official season stats of the named players
+        label = f"{p['team']}#{p['number']}"
+        if label in players and players[label]["name"] and p.get("stats"):
+            players[label]["official_season_stats"] = {k: v for k, v in p["stats"].items() if k.startswith(("gravity.", "win_impact.", "shot_difficulty."))}
     return {
         "clip": {"duration_s": round(meta["duration"], 1), "period": events.get("period"),
                  "game_clock_start_s": possession.get("clock_range_s", [None])[0] if possession.get("clock_range_s") else None,
