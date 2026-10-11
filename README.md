@@ -9,6 +9,7 @@ Hackathon project: NBA annotated video, tactical reasoning, and interactive Clou
 - PR #5 added the CloudFront artifact allowlist: review assets plus `final.mp4`, `captions.vtt`, `poster.jpg`, and `analysis.json`; internal job/task-token files do not have a broad public `runs/*` route.
 - A Team36 Step Functions execution completed at 16:45 UTC+8 on 2026-10-10 and published `analysis.json`, `final.mp4`, `captions.vtt`, and `poster.jpg`. Public API status, artifact HEAD requests, and advancing browser playback were checked. Tactical accuracy still requires human review. Detection tracks are estimates and are not confirmed player identities. Official advanced metrics and arbitrary-game data ingestion are not established.
 - Delivery fixes were deployed from merged PRs #6 and #7. A corrected storyboard-to-publish rerun completed at 17:10 UTC+8 with estimated OCR provenance, WebVTT metadata, and advancing browser playback. See `docs/hackathon-run-log-2026-10-10.md` for the exact checks and remaining evidence limits.
+- A second authorized job subsequently completed a full normalize-to-publish regression. The source, normalized, and final files each have an AAC stream; final playback advanced in the browser. Its tactical claims and jersey identities still need human review, and no official advanced metrics were uploaded for that job.
 - Local frame extraction and rendering utilities remain useful for offline review. Demo fixtures must remain labeled as demos.
 
 ## Local code validation (AWS not needed)
